@@ -1,0 +1,44 @@
+name: Index and site
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - site/**
+      - praman/data.py
+      - praman/index.py
+      - praman/models.py
+      - .github/workflows/pages.yml
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+concurrency: pages
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deploy.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - uses: actions/cache@v4
+        id: index
+        with:
+          path: data/index
+          key: index-${{ hashFiles('praman/data.py', 'praman/index.py', 'praman/models.py') }}
+      - if: steps.index.outputs.cache-hit != 'true'
+        run: |
+          pip install torch --index-url https://download.pytorch.org/whl/cpu
+          pip install -e .
+          python -m praman index
+      - run: tar -czf site/index.tar.gz -C data index
+      - uses: actions/configure-pages@v5
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: site
+      - id: deploy
+        uses: actions/deploy-pages@v4

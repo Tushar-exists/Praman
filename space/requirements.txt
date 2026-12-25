@@ -1,0 +1,3 @@
+--extra-index-url https://download.pytorch.org/whl/cpu
+torch
+praman @ git+https://github.com/Tushar-exists/Praman@main
