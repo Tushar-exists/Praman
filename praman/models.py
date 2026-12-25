@@ -9,10 +9,10 @@ MAX_ANSWER_TOKENS = 30
 
 
 class Embedder:
-    def __init__(self, name: str = EMBEDDER):
+    def __init__(self, name: str = EMBEDDER, device: str = "cpu"):
         from sentence_transformers import SentenceTransformer
 
-        self.model = SentenceTransformer(name)
+        self.model = SentenceTransformer(name, device=device)
 
     def passages(self, texts: list[str]) -> np.ndarray:
         return self._encode([f"passage: {t}" for t in texts])
@@ -25,10 +25,10 @@ class Embedder:
 
 
 class Reranker:
-    def __init__(self, name: str = RERANKER):
+    def __init__(self, name: str = RERANKER, device: str = "cpu"):
         from sentence_transformers import CrossEncoder
 
-        self.model = CrossEncoder(name, max_length=384)
+        self.model = CrossEncoder(name, max_length=384, device=device)
 
     def scores(self, question: str, texts: list[str]) -> list[float]:
         return [float(s) for s in self.model.predict([(question, t) for t in texts])]
@@ -44,13 +44,13 @@ class Span:
 class Reader:
     """Finds the exact words that answer a question, so every answer is a quote."""
 
-    def __init__(self, name: str = READER):
+    def __init__(self, name: str = READER, device: str = "cpu"):
         import torch
         from transformers import AutoModelForQuestionAnswering, AutoTokenizer
 
         self.torch = torch
         self.tokenizer = AutoTokenizer.from_pretrained(name)
-        self.model = AutoModelForQuestionAnswering.from_pretrained(name).eval()
+        self.model = AutoModelForQuestionAnswering.from_pretrained(name).eval().to(device)
 
     def read(self, question: str, texts: list[str]) -> list[Span]:
         batch = self.tokenizer(
@@ -64,8 +64,8 @@ class Reader:
         )
         offsets = batch.pop("offset_mapping").numpy()
         with self.torch.inference_mode():
-            output = self.model(**batch)
-        starts, ends = output.start_logits.numpy(), output.end_logits.numpy()
+            output = self.model(**batch.to(self.model.device))
+        starts, ends = output.start_logits.cpu().numpy(), output.end_logits.cpu().numpy()
         return [
             best_span(starts[i], ends[i], offsets[i], batch.sequence_ids(i))
             for i in range(len(texts))

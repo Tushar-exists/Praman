@@ -1,16 +1,18 @@
 import logging
 
 import pytest
+from fastapi import FastAPI
 from fastapi.testclient import TestClient
 
-from praman.server import create_app
+from praman.server import add_routes
 
 from .fakes import make_praman
 
 
 @pytest.fixture
 def client():
-    return TestClient(create_app(make_praman()))
+    praman = make_praman()
+    return TestClient(add_routes(FastAPI(), praman.ask, praman.index))
 
 
 def test_answers_with_its_quote(client):
