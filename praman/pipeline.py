@@ -110,5 +110,7 @@ class Praman:
         result.confidence = span.confidence
         result.evidence = [evidence[best], *evidence[:best], *evidence[best + 1 :]]
         if span.confidence >= self.settings.answer_above:
-            result.answer = evidence[best].passage.text[span.start : span.end]
-            result.quote = (span.start, span.end)
+            # The tokenizer counts the space before a word as part of it.
+            found = evidence[best].passage.text[span.start : span.end]
+            start = span.start + len(found) - len(found.lstrip())
+            result.answer, result.quote = found.strip(), (start, start + len(found.strip()))

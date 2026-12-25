@@ -37,7 +37,7 @@ class FakeReader:
         spans = []
         for text in texts:
             at = text.find("2002") if "etro" in question else -1
-            spans.append(Span(at, at + 4, 5.0) if at >= 0 else Span(0, 3, -5.0))
+            spans.append(Span(at - 1, at + 4, 5.0) if at >= 0 else Span(0, 3, -5.0))
         return spans
 
 
