@@ -10,6 +10,7 @@ dependencies = [
   "fastapi>=0.115",
   "numpy>=1.26",
   "sentence-transformers>=3",
+  "protobuf",
   "sentencepiece",
   "torch>=2.2",
   "transformers>=4.44,<5",
