@@ -2,7 +2,12 @@ name: Evals
 on:
   workflow_dispatch:
   push:
-    paths: ["pyproject.toml", "praman/**", "evals/collect.py", ".github/workflows/evals.yml"]
+    paths:
+      - praman/data.py
+      - praman/index.py
+      - praman/models.py
+      - praman/pipeline.py
+      - evals/collect.py
 permissions:
   contents: read
 concurrency: evals

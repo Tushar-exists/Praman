@@ -1,0 +1,107 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Praman</title>
+<meta name="description" content="Ask in English or Hindi. It shows its proof, or stays quiet.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Anek+Devanagari:wght@400;500;600;800&display=swap">
+<style>
+:root { --green:#0c3a2d; --deep:#082a20; --lime:#d9ff43; --paper:#fdfefa; --ink:#10201a; --mist:#a9c7b9; --rose:#ff8f7a }
+* { box-sizing:border-box; margin:0 }
+body { background:var(--green); color:var(--paper); font:500 18px/1.45 "Anek Devanagari",system-ui,sans-serif; min-height:100dvh; display:grid; grid-template-rows:auto 1fr }
+button, input { font:inherit; color:inherit } a { color:inherit; text-underline-offset:4px }
+:focus-visible { outline:3px solid var(--lime); outline-offset:3px }
+header { display:flex; justify-content:space-between; align-items:center; padding:20px clamp(18px,4vw,44px); font-weight:600 }
+header b { font-weight:800; font-size:26px; letter-spacing:-.02em }
+main { width:min(900px,100%); margin:0 auto; padding:clamp(20px,9vh,110px) 18px 60px; transition:padding .5s cubic-bezier(.3,0,.1,1) }
+.asked main { padding-top:clamp(8px,2vh,24px) }
+h1 { font-weight:800; font-size:clamp(46px,9vw,96px); line-height:.98; letter-spacing:-.035em; margin-bottom:34px }
+h1 span { background:var(--lime); color:var(--ink); padding:.12em .14em 0; border-radius:.1em; box-decoration-break:clone; -webkit-box-decoration-break:clone }
+.asked h1, .asked #tries { display:none }
+form { display:flex; gap:8px; background:var(--paper); color:var(--ink); border-radius:34px; padding:8px 8px 8px 26px }
+form:focus-within { box-shadow:0 0 0 4px var(--lime) }
+input { flex:1; min-width:0; border:0; outline:0; background:none; font-size:21px; height:52px; padding-top:5px }
+.go { cursor:pointer; border:0; border-radius:28px; padding:5px 28px 0; background:var(--ink); color:var(--lime); font-weight:600 }
+.go:disabled { opacity:.55; cursor:progress }
+#tries { display:flex; flex-wrap:wrap; gap:8px; margin-top:18px }
+#tries button { cursor:pointer; text-align:left; background:none; border:2px solid #2c6350; border-radius:24px; padding:10px 17px 5px; line-height:1.3; color:var(--mist) }
+#tries button:hover { border-color:var(--lime); color:var(--paper) }
+#out { margin-top:38px }
+#answer { font-weight:800; font-size:clamp(38px,7vw,74px); line-height:1.04; letter-spacing:-.03em; overflow-wrap:anywhere; animation:rise .4s cubic-bezier(.2,.9,.3,1) }
+.refused #answer { color:var(--rose) }
+#why { color:var(--mist); margin-top:10px; font-size:19px }
+.paper { background:var(--paper); color:var(--ink); border-radius:26px; padding:28px clamp(20px,4vw,40px) 32px; margin-top:28px; animation:rise .5s .08s cubic-bezier(.2,.9,.3,1) backwards }
+.paper h2 { font-size:17px; font-weight:600; color:#5c7468; margin-bottom:8px }
+.paper p { font-size:20px; line-height:1.62; max-width:66ch }
+.paper mark { color:inherit; font-weight:600; background:linear-gradient(var(--lime),var(--lime)) no-repeat 0 55%/0 88%; padding:.1em .18em 0; margin:0 -.1em; border-radius:4px; animation:ink .55s .5s cubic-bezier(.5,0,.2,1) forwards; box-decoration-break:clone; -webkit-box-decoration-break:clone }
+.faded { opacity:.62 } .busy #out { opacity:.35 }
+@keyframes ink { to { background-size:100% 88% } } @keyframes rise { from { opacity:0; transform:translateY(26px) } }
+@media (prefers-reduced-motion:reduce) { * { animation-duration:.01ms !important; animation-delay:0s !important; transition:none !important } }
+</style>
+</head>
+<body>
+<header><b>Praman</b><a href="https://github.com/Tushar-exists/Praman">GitHub</a></header>
+<main>
+  <h1>Ask. It shows <span>proof</span>, or stays quiet.</h1>
+  <form id="form">
+    <input id="question" minlength="3" maxlength="500" autocomplete="off" required aria-label="Your question" placeholder="English या हिंदी">
+    <button class="go" id="go">Ask</button>
+  </form>
+  <div id="tries"></div>
+  <section id="out" aria-live="polite"></section>
+</main>
+<script>
+const TRIES = [
+  "How many points did the Panthers defense surrender?",
+  "पैंथर्स डिफ़ेंस ने कितने अंक दिए?",
+  "What did Einstein eat for breakfast?",
+];
+const $ = (id) => document.getElementById(id);
+const make = (tag, text, cls) => Object.assign(document.createElement(tag), { textContent: text ?? "", className: cls ?? "" });
+
+function show(r) {
+  const out = $("out"), found = r.status === "answered", top = r.evidence[0];
+  out.replaceChildren();
+  document.body.className = `asked ${r.status}`;
+  const answer = make("p", found ? r.answer : "No proof. No answer.");
+  answer.id = "answer";
+  const seconds = Object.values(r.timings_ms).reduce((a, b) => a + b, 0) / 1000;
+  const why = make("p", found ? `Found in ${seconds.toFixed(1)} seconds` : "The closest page doesn't settle it");
+  why.id = "why";
+  out.append(answer, why);
+  if (!top) return;
+  const paper = make("article", "", found ? "paper" : "paper faded"), p = make("p");
+  if (found) p.append(top.text.slice(0, r.quote[0]), make("mark", top.text.slice(...r.quote)), top.text.slice(r.quote[1]));
+  else p.append(top.text.length > 320 ? `${top.text.slice(0, 320)}…` : top.text);
+  paper.append(make("h2", top.title), p);
+  out.append(paper);
+}
+
+async function ask(question) {
+  question = question.trim();
+  if (question.length < 3) return;
+  $("question").value = question;
+  $("go").disabled = true;
+  document.body.classList.add("busy");
+  try {
+    const reply = await fetch("ask", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ question }) });
+    if (!reply.ok) throw new Error(reply.status);
+    show(await reply.json());
+  } catch {
+    $("out").replaceChildren(make("p", "That didn't go through. Try again in a moment."));
+  }
+  $("go").disabled = false;
+  document.body.classList.remove("busy");
+}
+$("form").onsubmit = (e) => { e.preventDefault(); ask($("question").value); };
+for (const text of TRIES) {
+  const b = make("button", text);
+  b.type = "button";
+  b.onclick = () => ask(text);
+  $("tries").append(b);
+}
+</script>
+</body>
+</html>
