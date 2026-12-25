@@ -16,12 +16,14 @@ READ = 5
 def main() -> None:
     parser = argparse.ArgumentParser()
     parser.add_argument("--per-group", type=int, default=400)
+    parser.add_argument("--shard", type=int, default=0)
+    parser.add_argument("--shards", type=int, default=1, help="split the work between machines")
     parser.add_argument("--out", type=Path, default=Path("data/scores.jsonl"))
     args = parser.parse_args()
 
     sources = download(Path("data/raw"))
     passages = load_passages(sources)
-    questions = load_questions(sources, args.per_group)
+    questions = load_questions(sources, args.per_group)[args.shard :: args.shards]
     embedder, reranker, reader = Embedder(), Reranker(), Reader()
 
     folder = Path("data/index")
