@@ -12,7 +12,7 @@ dependencies = [
   "sentence-transformers>=3",
   "sentencepiece",
   "torch>=2.2",
-  "transformers>=4.44",
+  "transformers>=4.44,<5",
   "uvicorn>=0.30",
 ]
 
