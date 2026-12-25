@@ -1,9 +1,11 @@
 import hashlib
 import json
 import random
+import time
 import urllib.request
 from dataclasses import dataclass
 from pathlib import Path
+from urllib.error import URLError
 
 SOURCES = {
     "squad_train": "https://raw.githubusercontent.com/rajpurkar/SQuAD-explorer/master/dataset/train-v2.0.json",
@@ -45,9 +47,20 @@ def download(folder: Path) -> dict[str, list]:
     for name, url in SOURCES.items():
         path = folder / f"{name}.json"
         if not path.exists():
-            urllib.request.urlretrieve(url, path)
+            path.write_bytes(_fetch(url))
         loaded[name] = json.loads(path.read_text(encoding="utf-8"))["data"]
     return loaded
+
+
+def _fetch(url: str, tries: int = 5) -> bytes:
+    for attempt in range(tries):
+        try:
+            with urllib.request.urlopen(url, timeout=60) as response:
+                return response.read()
+        except (URLError, TimeoutError):
+            if attempt == tries - 1:
+                raise
+            time.sleep(2**attempt)
 
 
 def load_passages(sources: dict[str, list]) -> list[Passage]:
