@@ -1,0 +1,98 @@
+import re
+import time
+from collections.abc import Iterator
+from contextlib import contextmanager
+from dataclasses import dataclass, field
+
+from .data import Passage
+from .index import Index
+
+HINDI = re.compile(r"[\u0900-\u097f]")
+RRF_K = 60
+
+
+@dataclass(frozen=True)
+class Settings:
+    candidates: int = 20  # passages reranked on the first try
+    wide_candidates: int = 100  # passages reranked when the first try looks weak
+    read: int = 5  # passages the reader sees
+    weak_below: float = 0.0  # best rerank score that triggers the wider search
+    answer_above: float = 0.0  # reader confidence needed to answer at all
+
+
+@dataclass(frozen=True)
+class Evidence:
+    passage: Passage
+    score: float
+
+
+@dataclass
+class Result:
+    answer: str | None = None
+    quote: tuple[int, int] | None = None  # where the answer sits in evidence[0]
+    confidence: float = 0.0
+    corrected: bool = False
+    evidence: list[Evidence] = field(default_factory=list)
+    timings_ms: dict[str, float] = field(default_factory=dict)
+
+    @contextmanager
+    def timed(self, step: str) -> Iterator[None]:
+        start = time.perf_counter()
+        yield
+        spent = (time.perf_counter() - start) * 1000
+        self.timings_ms[step] = round(self.timings_ms.get(step, 0) + spent, 1)
+
+
+def fuse(*rankings: list[int]) -> list[int]:
+    """Reciprocal rank fusion: a passage scores 1/(60 + rank) in each list it appears in."""
+    scores: dict[int, float] = {}
+    for ranking in rankings:
+        for rank, passage in enumerate(ranking, 1):
+            scores[passage] = scores.get(passage, 0) + 1 / (RRF_K + rank)
+    return sorted(scores, key=scores.get, reverse=True)
+
+
+class Praman:
+    def __init__(self, index: Index, embedder, reranker, reader, settings: Settings = Settings()):
+        self.index, self.settings = index, settings
+        self.embedder, self.reranker, self.reader = embedder, reranker, reader
+
+    def ask(self, question: str) -> Result:
+        result, settings = Result(), self.settings
+        with result.timed("search"):
+            ranking = self.search(question, settings.wide_candidates)
+        with result.timed("rerank"):
+            scored = self.rerank(question, ranking[: settings.candidates])
+        if not scored or scored[0].score < settings.weak_below:
+            result.corrected = True
+            with result.timed("rerank"):
+                scored += self.rerank(question, ranking[settings.candidates :])
+                scored.sort(key=lambda e: -e.score)
+        if not scored:
+            return result
+        with result.timed("read"):
+            self.read(question, scored[: settings.read], result)
+        return result
+
+    def search(self, question: str, k: int) -> list[int]:
+        by_meaning = self.index.by_meaning(self.embedder.question(question), k)
+        if HINDI.search(question):
+            return by_meaning  # the passages are English, so shared words are only noise
+        return fuse(self.index.by_words(question, k), by_meaning)[:k]
+
+    def rerank(self, question: str, candidates: list[int]) -> list[Evidence]:
+        if not candidates:
+            return []
+        passages = [self.index.passages[i] for i in candidates]
+        scores = self.reranker.scores(question, [p.text for p in passages])
+        return sorted(map(Evidence, passages, scores), key=lambda e: -e.score)
+
+    def read(self, question: str, evidence: list[Evidence], result: Result) -> None:
+        spans = self.reader.read(question, [e.passage.text for e in evidence])
+        best = max(range(len(spans)), key=lambda i: spans[i].confidence)
+        span = spans[best]
+        result.confidence = span.confidence
+        result.evidence = [evidence[best], *evidence[:best], *evidence[best + 1 :]]
+        if span.confidence >= self.settings.answer_above:
+            result.answer = evidence[best].passage.text[span.start : span.end]
+            result.quote = (span.start, span.end)
