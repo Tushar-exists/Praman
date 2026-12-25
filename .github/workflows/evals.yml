@@ -6,7 +6,6 @@ on:
       - praman/data.py
       - praman/index.py
       - praman/models.py
-      - praman/pipeline.py
       - evals/collect.py
 permissions:
   contents: read

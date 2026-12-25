@@ -4,10 +4,8 @@ on:
   push:
     branches: [main]
     paths:
-      - site/**
-      - praman/data.py
-      - praman/index.py
-      - praman/models.py
+      - web/**
+      - praman/**
       - .github/workflows/pages.yml
 permissions:
   contents: read
@@ -30,11 +28,19 @@ jobs:
         with:
           path: data/index
           key: index-${{ hashFiles('praman/data.py', 'praman/index.py', 'praman/models.py') }}
-      - if: steps.index.outputs.cache-hit != 'true'
-        run: |
+      - run: |
           pip install torch --index-url https://download.pytorch.org/whl/cpu
-          pip install -e .
-          python -m praman index
+          pip install -e '.[map]'
+      - if: steps.index.outputs.cache-hit != 'true'
+        run: python -m praman index
+      - run: python -m praman site
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: web/package-lock.json
+      - run: npm ci && npm test && npm run build
+        working-directory: web
       - run: tar -czf site/index.tar.gz -C data index
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v3

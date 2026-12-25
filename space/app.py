@@ -8,6 +8,7 @@ import spaces  # must come before anything that loads torch
 from gradio import Server
 
 from praman.index import Index
+from praman.library import Library
 from praman.models import Embedder, Reader, Reranker
 from praman.pipeline import Praman
 from praman.server import add_routes
@@ -30,7 +31,9 @@ def ask_on_gpu(question):
     return fast.ask(question)
 
 
-def ask(question):
+def ask(question, document=None):
+    if document:  # small, and sending it to the GPU would take longer than answering
+        return steady.ask(question, document)
     try:
         return ask_on_gpu(question)
     except Exception as error:  # no free GPU, or this visitor's quota is used up
@@ -38,5 +41,5 @@ def ask(question):
         return steady.ask(question)
 
 
-app = add_routes(Server(), ask, index)
+app = add_routes(Server(), ask, index, Library(steady.embedder))
 app.launch(server_name="0.0.0.0", server_port=7860)

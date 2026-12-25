@@ -4,6 +4,7 @@ import pytest
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
 
+from praman.library import Library
 from praman.server import add_routes
 
 from .fakes import make_praman
@@ -12,7 +13,8 @@ from .fakes import make_praman
 @pytest.fixture
 def client():
     praman = make_praman()
-    return TestClient(add_routes(FastAPI(), praman.ask, praman.index))
+    library = Library(praman.embedder)
+    return TestClient(add_routes(FastAPI(), praman.ask, praman.index, library))
 
 
 def test_answers_with_its_quote(client):
@@ -40,6 +42,23 @@ def test_log_leaves_the_question_out(client, caplog):
     assert "Ramesh" not in caplog.text
 
 
-def test_page_and_health(client):
-    assert "Praman" in client.get("/").text
+def test_an_uploaded_document_is_searched_on_its_own(client):
+    text = "Our metro pass costs 2002 rupees.\n\nChai is free on Fridays."
+    added = client.post("/documents?name=policy.txt", content=text.encode()).json()
+    ask = {"question": "What does the metro pass cost?", "document": added["document"]}
+    reply = client.post("/ask", json=ask).json()
+    assert reply["answer"] == "2002"
+    assert {e["title"] for e in reply["evidence"]} == {"policy.txt"}
+
+
+def test_upload_problems_are_explained(client):
+    assert "PDF" in client.post("/documents", content=b"\xff\xfe\x00").json()["detail"]
+    assert "damaged" in client.post("/documents", content=b"%PDF-1.7 broken").json()["detail"]
+    assert "no text" in client.post("/documents", content=b"  ").json()["detail"]
+    assert client.post("/documents", content=b"a" * 5_000_001).status_code == 413
+    gone = client.post("/ask", json={"question": "Anything?", "document": "nope"})
+    assert gone.status_code == 404
+
+
+def test_health(client):
     assert client.get("/health").json()["passages"] == 3

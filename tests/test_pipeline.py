@@ -30,6 +30,12 @@ def test_refuses_without_proof():
     assert result.evidence
 
 
+def test_the_reply_shows_where_each_search_placed_the_proof():
+    result = make_praman().ask("When did the Delhi Metro open?")
+    assert result.evidence[0].ranks == {"words": 1, "meaning": 1, "rerank": 1}
+    assert result.evidence[0].position in result.candidates
+
+
 def test_searches_wider_only_when_the_first_try_is_weak():
     praman = make_praman(candidates=1, weak_below=0.5)
     assert not praman.ask("Delhi Metro").corrected

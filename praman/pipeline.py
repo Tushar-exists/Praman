@@ -24,6 +24,8 @@ class Settings:
 class Evidence:
     passage: Passage
     score: float
+    position: int  # in the index
+    ranks: dict[str, int] = field(default_factory=dict)  # its place in each search, from 1
 
 
 @dataclass
@@ -33,6 +35,7 @@ class Result:
     confidence: float = 0.0
     corrected: bool = False
     evidence: list[Evidence] = field(default_factory=list)
+    candidates: list[int] = field(default_factory=list)  # every passage that was reranked
     timings_ms: dict[str, float] = field(default_factory=dict)
 
     @contextmanager
@@ -52,40 +55,53 @@ def fuse(*rankings: list[int]) -> list[int]:
     return sorted(scores, key=scores.get, reverse=True)
 
 
+def _sample(index: Index) -> list[str]:
+    return [passage.text for passage in index.passages[:5]]
+
+
 class Praman:
     def __init__(self, index: Index, embedder, reranker, reader, settings: Settings = Settings()):
         self.index, self.settings = index, settings
         self.embedder, self.reranker, self.reader = embedder, reranker, reader
 
-    def ask(self, question: str) -> Result:
-        result, settings = Result(), self.settings
+    def ask(self, question: str, index: Index | None = None) -> Result:
+        result, settings, index = Result(), self.settings, index or self.index
         with result.timed("search"):
-            ranking = self.search(question, settings.wide_candidates)
+            searches = self.search(question, settings.wide_candidates, index)
+            ranking = fuse(*searches.values())[: settings.wide_candidates]
         with result.timed("rerank"):
-            scored = self.rerank(question, ranking[: settings.candidates])
+            scored = self.rerank(question, ranking[: settings.candidates], index)
         if not scored or scored[0].score < settings.weak_below:
             result.corrected = True
             with result.timed("rerank"):
-                scored += self.rerank(question, ranking[settings.candidates :])
+                scored += self.rerank(question, ranking[settings.candidates :], index)
                 scored.sort(key=lambda e: -e.score)
         if not scored:
             return result
+        result.candidates = [e.position for e in scored]
+        best = scored[: settings.read]
+        for place, evidence in enumerate(best, 1):
+            evidence.ranks["rerank"] = place
+            for name, found in searches.items():
+                if evidence.position in found:
+                    evidence.ranks[name] = found.index(evidence.position) + 1
         with result.timed("read"):
-            self.read(question, scored[: settings.read], result)
+            self.read(question, best, result)
         return result
 
-    def search(self, question: str, k: int) -> list[int]:
-        by_meaning = self.index.by_meaning(self.embedder.question(question), k)
-        if HINDI.search(question):
-            return by_meaning  # the passages are English, so shared words are only noise
-        return fuse(self.index.by_words(question, k), by_meaning)[:k]
+    def search(self, question: str, k: int, index: Index) -> dict[str, list[int]]:
+        by_meaning = {"meaning": index.by_meaning(self.embedder.question(question), k)}
+        # Passages in another script share no words with the question, only stray numbers.
+        if HINDI.search(question) and not any(map(HINDI.search, _sample(index))):
+            return by_meaning
+        return {"words": index.by_words(question, k)} | by_meaning
 
-    def rerank(self, question: str, candidates: list[int]) -> list[Evidence]:
+    def rerank(self, question: str, candidates: list[int], index: Index) -> list[Evidence]:
         if not candidates:
             return []
-        passages = [self.index.passages[i] for i in candidates]
+        passages = [index.passages[i] for i in candidates]
         scores = self.reranker.scores(question, [p.text for p in passages])
-        return sorted(map(Evidence, passages, scores), key=lambda e: -e.score)
+        return sorted(map(Evidence, passages, scores, candidates), key=lambda e: -e.score)
 
     def read(self, question: str, evidence: list[Evidence], result: Result) -> None:
         spans = self.reader.read(question, [e.passage.text for e in evidence])
