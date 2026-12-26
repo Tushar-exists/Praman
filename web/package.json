@@ -8,12 +8,14 @@
     "test": "vitest run"
   },
   "dependencies": {
-    "@fontsource-variable/source-sans-3": "^6.0.0",
-    "@fontsource-variable/source-serif-4": "^6.0.0",
-    "@fontsource/tiro-devanagari-hindi": "^6.0.0",
+    "@fontsource/ibm-plex-mono": "^6.0.0",
+    "@fontsource/mukta": "^6.0.0",
+    "@tailwindcss/vite": "^4.3.5",
+    "highlight.js": "^11.13.0",
     "lucide-react": "^1.96.0",
     "react": "^19.3.1",
-    "react-dom": "^19.3.1"
+    "react-dom": "^19.3.1",
+    "tailwindcss": "^4.3.5"
   },
   "devDependencies": {
     "@types/react": "^19.3.4",

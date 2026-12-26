@@ -1,4 +1,5 @@
-export type Outcome = "right" | "missed" | "wrong";
+export type Outcome = "right" | "refused" | "missed" | "wrong";
+export type Allowed = 0.05 | 0.1 | 0.2 | null;
 
 export interface Item {
   question: string;
@@ -8,6 +9,19 @@ export interface Item {
   source: string | null;
   held_out: boolean;
   outcome: Outcome;
+  text: string;
+  quote: [number, number] | null;
+}
+
+/** One position of the dial, with what it did on questions it wasn't set on. */
+export interface Setting {
+  allowed: Allowed;
+  answer_above: number;
+  outcomes: Outcome[];
+  score: Record<Outcome, number>;
+  at_most: number;
+  proved: boolean;
+  needed: number | null;
 }
 
 export interface Method {
@@ -21,9 +35,9 @@ export interface Method {
 export interface Report {
   made: number;
   method: string;
-  answer_above: number;
+  allowed: Allowed;
   questions: number;
-  score: Record<Outcome, number>;
+  dial: Setting[];
   methods: Method[];
   items: Item[];
 }
@@ -140,6 +154,7 @@ export const api = (key: string) => ({
   addTest: (question: string, answer: string) => call<Test[]>(key, "/v1/tests", "POST", { question, answer }),
   removeTest: (id: number) => call<void>(key, `/v1/tests/${id}`, "DELETE"),
   score: () => call<Report>(key, "/v1/report", "POST"),
+  turn: (allowed: Allowed) => call<Report>(key, "/v1/report", "PATCH", { allowed }),
 });
 
 export const create = (name: string) => call<{ id: string; name: string; key: string }>("", "/v1/projects", "POST", { name });

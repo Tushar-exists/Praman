@@ -125,16 +125,19 @@ def strictest(items: list[Item], allowed: float) -> float:
     return threshold
 
 
-def setting(tune: list[Item], held: list[Item], allowed: float | None) -> dict:
+def setting(items: list[Item], allowed: float | None) -> dict:
     """One position of the dial. It is set on one half and measured on the other."""
+    tune = [item for item in items if not item.held_out]
     threshold = best_threshold(tune) if allowed is None else strictest(tune, allowed)
-    found = [outcome(item, threshold) for item in held]
+    outcomes = [outcome(item, threshold) for item in items]
+    found = [o for o, item in zip(outcomes, items, strict=True) if item.held_out]
     counts = {name: found.count(name) for name in OUTCOMES}
     answers = counts["right"] + counts["wrong"]
     at_most = could_be(counts["wrong"], answers)
     return {
         "allowed": allowed,
         "answer_above": threshold,
+        "outcomes": outcomes,
         "score": counts,
         "at_most": round(at_most, 3),
         "proved": allowed is not None and at_most <= allowed,
@@ -144,10 +147,9 @@ def setting(tune: list[Item], held: list[Item], allowed: float | None) -> dict:
 
 def turned(report: dict, allowed: float | None) -> dict:
     """The same report with the dial in another position."""
-    chosen = next(s for s in report["dial"] if s["allowed"] == allowed)
-    for item in report["items"]:
-        item["outcome"] = outcome(Item(**item), chosen["answer_above"])
-    return {**report, **chosen}
+    chosen = dict(next(s for s in report["dial"] if s["allowed"] == allowed))
+    outcomes = zip(report["items"], chosen.pop("outcomes"), strict=True)
+    return {**report, **chosen, "items": [{**item, "outcome": o} for item, o in outcomes]}
 
 
 def run(praman: Praman, index: Index, tests: list[TestQuestion], seed: int = 7) -> dict:
@@ -183,12 +185,11 @@ def run(praman: Praman, index: Index, tests: list[TestQuestion], seed: int = 7) 
     # The first of the best wins a tie, because it is the simpler and faster one.
     method = max(chosen, key=lambda m: chosen[m][0])
     items = [item for item, _ in results[method]]
-    halves = [[item for item in items if item.held_out is held] for held in (False, True)]
     report = {
         "method": method,
         "questions": len(items),
         "methods": table,
-        "dial": [setting(*halves, allowed) for allowed in (None, *ALLOWED)],
+        "dial": [setting(items, allowed) for allowed in (None, *ALLOWED)],
         "items": [asdict(item) for item in items],
     }
     return turned(report, None)
