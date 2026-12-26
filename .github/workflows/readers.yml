@@ -1,8 +1,6 @@
 name: Readers
 on:
   workflow_dispatch:
-  push:
-    paths: [evals/readers.py, .github/workflows/readers.yml]
 permissions:
   contents: read
   actions: read
