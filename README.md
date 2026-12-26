@@ -1,10 +1,30 @@
-# Praman
+<p align="center">
+  <a href="https://tushar-exists.github.io/Praman/"><picture>
+    <source media="(prefers-color-scheme: dark)" srcset="assets/story-dark.svg">
+    <img src="assets/story-light.svg" alt="Praman: a question, the words in the document that prove the answer, and a 19-question test. 14 handled correctly, 5 not answered, none wrong." width="86%">
+  </picture></a>
+</p>
 
-**Praman** (प्रमाण, "proof") is RAG as an API. Upload your documents, call one endpoint, and see on a dashboard how often it is right.
+<p align="center">
+  <a href="https://github.com/Tushar-exists/Praman/actions/workflows/ci.yml"><img src="https://github.com/Tushar-exists/Praman/actions/workflows/ci.yml/badge.svg" alt="CI"></a>
+  <img src="https://img.shields.io/badge/Python-16181d?style=flat-square" alt="Python">
+  <img src="https://img.shields.io/badge/FastAPI-16181d?style=flat-square" alt="FastAPI">
+  <img src="https://img.shields.io/badge/PyTorch-16181d?style=flat-square" alt="PyTorch">
+  <img src="https://img.shields.io/badge/React-16181d?style=flat-square" alt="React">
+</p>
 
-**[Open the live dashboard](https://tushar-exists.github.io/Praman/)**. It opens with a tested example.
+<p align="center">
+  <b>Praman</b> (प्रमाण, "proof") is RAG as an API.<br>
+  Upload your documents, call one endpoint, and see how often it is right.
+</p>
 
-<p align="center"><a href="https://tushar-exists.github.io/Praman/"><picture><source media="(prefers-color-scheme: dark)" srcset="assets/story-dark.svg"><img src="assets/story-light.svg" alt="Praman: a question, the words in the document that prove the answer, and a 19-question test. 14 handled correctly, 5 not answered, none wrong." width="100%"></picture></a></p>
+<p align="center">
+  <a href="https://tushar-exists.github.io/Praman/"><b>Live dashboard</b></a> &nbsp;·&nbsp;
+  <a href="docs/DESIGN.md"><b>Design notes</b></a> &nbsp;·&nbsp;
+  <a href="docs/ROADMAP.md"><b>Roadmap</b></a>
+</p>
+
+## Three calls instead of a pipeline
 
 ```python
 import requests
@@ -49,7 +69,10 @@ Basic RAG here means the same reading model with meaning search only, and it alw
 
 **The limit on wrong answers is not a guarantee yet.** Set to 10% on this benchmark, 14% of its answers were wrong (23 of 170). The dashboard shows the upper bound for your own test, and says when there are too few questions to be sure.
 
-## Run it
+<details>
+<summary><b>Run it</b></summary>
+
+<br>
 
 ```bash
 pip install -e .
@@ -59,9 +82,16 @@ python -m praman serve      # http://127.0.0.1:8000
 
 Quoted answers run on a CPU. Written answers and automatic tests need a GPU: `PRAMAN_DEVICE=cuda python -m praman serve`.
 
-## Status
+</details>
+
+<details>
+<summary><b>Status</b></summary>
+
+<br>
 
 This is a working base. It has no accounts yet, runs on one server, and takes PDF, text and Markdown up to 5 MB. What comes next is in the [roadmap](docs/ROADMAP.md), and the decisions and mistakes are in the [design notes](docs/DESIGN.md).
+
+</details>
 
 ---
 
