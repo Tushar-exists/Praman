@@ -10,7 +10,12 @@ In order. Each step leaves something that works.
 - A sample project that works while the server sleeps
 
 ## 1. Go live
-- [ ] Look at the `Sample` job in GitHub Actions. It runs the real models on the sample project. Fix what it gets wrong in the pipeline, not in the test
+- [ ] Raise the sample score. The first run with the real models, in the `Sample` job on 26 December 2026, was **14 right, 1 missed, 4 wrong** out of 19 held-out questions. It chose plain hybrid search. Fix the pipeline, not the test. What to look at first:
+  - **Hindi.** Only 1 of the 3 Hindi questions was right. The passage is often found, and the reading model then marks the wrong words
+  - **Reranking puts the right passage first more often (83% against 75%) but answers fewer questions right (68% against 74%).** So the reading step is the weak link, not the search
+  - **Guesses.** "Which company bought Kavach?" got "Indian Railways". The written style may refuse better, so measure it
+  - 19 questions is a small test. One question is worth 5 points, so don't trust a small gain
+- [ ] Try the language model. `Writer` has only been tested with stand-ins, because nothing here had a GPU. Check written answers, citations and "Write a test for me" with the real model
 - [ ] Merge `rag-api` into `main`. This replaces the live site
 - [ ] Put the merge commit in `space/requirements.txt`, then upload the three files in `space/` to the Hugging Face Space
 - [ ] On the live site: create a project, upload a PDF, write a test, run it, ask in both styles
