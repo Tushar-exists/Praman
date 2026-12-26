@@ -6,7 +6,7 @@ import re
 from .data import Passage, passage_id
 
 WORDS = 110  # close to the length of the passages the default thresholds were tuned on
-_MARKUP = re.compile(r"^\s{0,3}(?:#{1,6}|[-*>])\s+|\*\*", re.MULTILINE)
+_MARKUP = re.compile(r"^ {0,3}(?:#{1,6}|[-*>]) +|\*\*", re.MULTILINE)
 _SENTENCE = re.compile(r"(?<=[.!?।])\s+")
 
 
