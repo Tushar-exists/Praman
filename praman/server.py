@@ -16,7 +16,7 @@ from pydantic import BaseModel, Field
 from .engine import Engine
 from .library import Unreadable, read_document, split
 from .pipeline import Result
-from .score import settings_from
+from .score import settings_from, turned
 from .store import Store
 from .writer import TestQuestion
 
@@ -40,6 +40,10 @@ class Ask(BaseModel):
 class NewTest(BaseModel):
     question: str = Field(min_length=3, max_length=500)
     answer: str | None = Field(default=None, max_length=300)
+
+
+class Dial(BaseModel):
+    allowed: Literal[0.05, 0.1, 0.2] | None  # the highest share of wrong answers, or balanced
 
 
 class Verdict(BaseModel):
@@ -230,6 +234,15 @@ def add_routes(app: FastAPI, engine: Engine, store: Store) -> FastAPI:
         if sum(t.answer is not None for t in tests) < 6:
             raise HTTPException(409, "Add at least 6 test questions with answers first.")
         store.save_report(project["id"], engine.score(store.index(project["id"]), tests))
+        return store.report(project["id"])
+
+    @app.patch("/v1/report")
+    def turn(body: Dial, project: Owner):
+        report = store.report(project["id"])
+        if not report:
+            raise HTTPException(409, "Run the test first.")
+        report.pop("made")
+        store.save_report(project["id"], turned(report, body.allowed))
         return store.report(project["id"])
 
     return app

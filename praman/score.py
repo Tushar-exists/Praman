@@ -1,5 +1,6 @@
 """Finds out how often Praman is right on someone's own documents, and which method suits them."""
 
+import math
 import random
 import re
 from collections.abc import Iterable
@@ -23,6 +24,9 @@ OUTSIDE = [
     "What year did the Berlin Wall fall?",
 ]
 ALWAYS = -1e9
+OUTCOMES = ("right", "refused", "missed", "wrong")
+ALLOWED = (0.05, 0.1, 0.2)  # shares of wrong answers that the dial offers
+SURE = 0.95
 
 
 @dataclass
@@ -34,6 +38,8 @@ class Item:
     source: str | None
     held_out: bool  # True when nothing was chosen or tuned using this question
     outcome: str = ""
+    text: str = ""  # the passage it read the answer from
+    quote: tuple[int, int] | None = None  # where the answer sits in that passage
 
 
 class Remembered:
@@ -71,7 +77,7 @@ def same(answer: str, expected: str) -> bool:
 def outcome(item: Item, answer_above: float) -> str:
     answered = item.answer is not None and item.confidence >= answer_above
     if item.expected is None:
-        return "wrong" if answered else "right"
+        return "wrong" if answered else "refused"
     if not answered:
         return "missed"
     return "right" if same(item.answer, item.expected) else "wrong"
@@ -79,7 +85,7 @@ def outcome(item: Item, answer_above: float) -> str:
 
 def points(items: Iterable[Item], answer_above: float) -> float:
     """A wrong answer costs a point, a missed one costs nothing. Silence beats a false answer."""
-    value = {"right": 1, "missed": 0, "wrong": -1}
+    value = {"right": 1, "refused": 1, "missed": 0, "wrong": -1}
     return float(np.mean([value[outcome(item, answer_above)] for item in items]))
 
 
@@ -89,6 +95,59 @@ def best_threshold(items: list[Item]) -> float:
     # Several settings often tie on a small test. The middle one is the least fragile.
     best = [t for t, v in zip(options, values, strict=True) if v == max(values)]
     return float(best[len(best) // 2])
+
+
+def could_be(wrong: int, answers: int) -> float:
+    """The highest true share of wrong answers that this result is still consistent with.
+
+    Exact binomial bound (Clopper-Pearson), one-sided. 0 wrong of 29 still allows about 10%.
+    """
+    if wrong >= answers:
+        return 1.0
+    low, high = 0.0, 1.0
+    for _ in range(40):
+        rate = (low + high) / 2
+        chance = sum(
+            math.comb(answers, k) * rate**k * (1 - rate) ** (answers - k) for k in range(wrong + 1)
+        )
+        low, high = (rate, high) if chance > 1 - SURE else (low, rate)
+    return high
+
+
+def strictest(items: list[Item], allowed: float) -> float:
+    """The lowest threshold that kept wrong answers within `allowed` on the tuning half."""
+    ranked = sorted((i for i in items if i.answer is not None), key=lambda i: -i.confidence)
+    threshold, wrong = -ALWAYS, 0
+    for place, item in enumerate(ranked, 1):
+        wrong += outcome(item, ALWAYS) == "wrong"
+        if wrong / place <= allowed:
+            threshold = item.confidence
+    return threshold
+
+
+def setting(tune: list[Item], held: list[Item], allowed: float | None) -> dict:
+    """One position of the dial. It is set on one half and measured on the other."""
+    threshold = best_threshold(tune) if allowed is None else strictest(tune, allowed)
+    found = [outcome(item, threshold) for item in held]
+    counts = {name: found.count(name) for name in OUTCOMES}
+    answers = counts["right"] + counts["wrong"]
+    at_most = could_be(counts["wrong"], answers)
+    return {
+        "allowed": allowed,
+        "answer_above": threshold,
+        "score": counts,
+        "at_most": round(at_most, 3),
+        "proved": allowed is not None and at_most <= allowed,
+        "needed": allowed and math.ceil(math.log(1 - SURE) / math.log(1 - allowed)),
+    }
+
+
+def turned(report: dict, allowed: float | None) -> dict:
+    """The same report with the dial in another position."""
+    chosen = next(s for s in report["dial"] if s["allowed"] == allowed)
+    for item in report["items"]:
+        item["outcome"] = outcome(Item(**item), chosen["answer_above"])
+    return {**report, **chosen}
 
 
 def run(praman: Praman, index: Index, tests: list[TestQuestion], seed: int = 7) -> dict:
@@ -118,26 +177,21 @@ def run(praman: Praman, index: Index, tests: list[TestQuestion], seed: int = 7) 
                 "label": METHODS[method],
                 "first": share(p == 1 for p in places),
                 "top5": share(p is not None and p <= 5 for p in places),
-                "right": share(outcome(i, threshold) == "right" for i, _ in held),
+                "right": share(outcome(i, threshold) in ("right", "refused") for i, _ in held),
             }
         )
     # The first of the best wins a tie, because it is the simpler and faster one.
     method = max(chosen, key=lambda m: chosen[m][0])
-    threshold = chosen[method][1]
     items = [item for item, _ in results[method]]
-    for item in items:
-        item.outcome = outcome(item, threshold)
-        if item.confidence < threshold:
-            item.answer = None
-    counted = [item.outcome for item in items if item.held_out]
-    return {
+    halves = [[item for item in items if item.held_out is held] for held in (False, True)]
+    report = {
         "method": method,
-        "answer_above": threshold,
         "questions": len(items),
-        "score": {k: counted.count(k) for k in ("right", "missed", "wrong")},
         "methods": table,
+        "dial": [setting(*halves, allowed) for allowed in (None, *ALLOWED)],
         "items": [asdict(item) for item in items],
     }
+    return turned(report, None)
 
 
 def examine(praman: Praman, test: TestQuestion, settings: Settings, held_out: bool):
@@ -149,9 +203,16 @@ def examine(praman: Praman, test: TestQuestion, settings: Settings, held_out: bo
             if evidence.passage.id == test.passage if known else holds(evidence, test.answer):
                 place = number
                 break
-    source = result.evidence[0].passage.title if result.evidence else None
+    read = result.evidence[0].passage if result.evidence else None
     item = Item(
-        test.question, test.answer, result.answer, round(result.confidence, 2), source, held_out
+        test.question,
+        test.answer,
+        result.answer,
+        round(result.confidence, 2),
+        read.title if read else None,
+        held_out,
+        text=read.text if read else "",
+        quote=result.quote,
     )
     return item, place
 

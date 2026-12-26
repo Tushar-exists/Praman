@@ -20,7 +20,6 @@ from praman.data import download, load_passages
 WEAK_BELOW = 0.65
 SPANS = {
     "xlm-r-base": "deepset/xlm-roberta-base-squad2",
-    "mdeberta-base": "timpal0l/mdeberta-v3-base-squad2",
     "xlm-r-large": "deepset/xlm-roberta-large-squad2",
 }
 PER_GROUP = {"tune": {"en": 100, "none": 100, "hi": 40}, "test": {"en": 200, "none": 200, "hi": 80}}
@@ -135,8 +134,8 @@ def report(args) -> None:
     for given in ("right passage", "search"):
         print(f"\n## Given {given}\n")
         print(
-            "| Reader | English right | Hindi right | Refused when it should | Right when it answers "
-            "| Answerable questions right, at most 10% wrong | p50 |"
+            "| Reader | English right | Hindi right | Refused when it should "
+            "| Right when it answers | Answerable questions right, at most 10% wrong | p50 |"
         )
         print("|---|---|---|---|---|---|---|")
         for name in sorted({r["reader"] for r in rows}):

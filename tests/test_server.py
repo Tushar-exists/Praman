@@ -114,6 +114,11 @@ def test_the_report_changes_how_questions_are_answered(mine):
     assert report["score"]["wrong"] == 0 and report["score"]["right"] > 0
     reply = mine.post("/v1/ask", json={"question": "What does the metro pass cost?"}).json()
     assert reply["method"] == report["method"]
+    turned = mine.patch("/v1/report", json={"allowed": 0.05}).json()
+    assert (
+        turned["allowed"] == 0.05 and turned["items"] and mine.get("/v1/project").json()["report"]
+    )
+    assert mine.patch("/v1/report", json={"allowed": 0.5}).status_code == 422
 
 
 def test_calls_are_limited(mine):

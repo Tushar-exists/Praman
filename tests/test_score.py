@@ -1,6 +1,6 @@
 from praman.data import Passage
 from praman.index import Index
-from praman.score import Item, best_threshold, outcome, run, same
+from praman.score import Item, best_threshold, could_be, outcome, run, same, strictest, turned
 from praman.writer import TestQuestion as Question
 from praman.writer import checked_answer, checked_question
 
@@ -21,7 +21,7 @@ def test_right_means_the_expected_words_and_little_else():
 
 
 def test_refusing_is_right_only_when_there_is_no_answer():
-    assert outcome(item(None, "guess", 1.0), 3.0) == "right"
+    assert outcome(item(None, "guess", 1.0), 3.0) == "refused"
     assert outcome(item(None, "guess", 5.0), 3.0) == "wrong"
     assert outcome(item("18 days", "18 days", 1.0), 3.0) == "missed"
     assert outcome(item("18 days", "six"), 3.0) == "wrong"
@@ -64,3 +64,27 @@ def test_an_index_can_grow_and_shrink():
     assert len(grown.passages) == len(grown.vectors) == 2
     assert [p.title for p in grown.without("Leave").passages] == ["Travel"]
     assert grown.without("Leave").without("Travel").by_words("metro", 5) == []
+
+
+def test_a_perfect_small_test_still_leaves_doubt():
+    assert round(could_be(0, 29), 2) == 0.10
+    assert round(could_be(0, 59), 2) == 0.05
+    assert could_be(1, 29) > could_be(0, 29)
+    assert could_be(0, 0) == 1.0
+
+
+def test_the_dial_keeps_the_most_answers_that_stay_within_the_limit():
+    items = [item("x", "x", c) for c in (9.0, 8.0, 7.0, 6.0)]
+    items += [item(None, "guess", 5.0), item("x", "x", 4.0), item(None, "guess", 3.0)]
+    assert strictest(items, 0.05) == 6.0
+    assert strictest(items, 0.2) == 4.0
+
+
+def test_turning_the_dial_changes_the_score_but_not_the_answers():
+    praman = make_praman()
+    tests = [Question(f"When did metro line {n} open?", "2002") for n in range(8)]
+    report = run(praman, praman.index, tests)
+    strict = turned(report, 0.05)
+    assert strict["allowed"] == 0.05 and not strict["proved"] and strict["needed"] == 59
+    assert [i["answer"] for i in strict["items"]] == [i["answer"] for i in report["items"]]
+    assert all(i["text"] for i in report["items"] if i["answer"])
