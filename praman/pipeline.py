@@ -22,12 +22,14 @@ METHODS = {
 
 @dataclass(frozen=True)
 class Settings:
+    """The two thresholds come from the benchmark's tuning half. A tested project gets its own."""
+
     method: str = "second-look"
     candidates: int = 20  # passages reranked on the first try
     wide_candidates: int = 100  # passages reranked when the first try looks weak
     read: int = 5  # passages the reader sees
-    weak_below: float = 0.0  # best rerank score that triggers the wider search
-    answer_above: float = 0.0  # reader confidence needed to answer at all
+    weak_below: float = 0.65  # best rerank score that triggers the wider search
+    answer_above: float = 1.5  # reader confidence needed to answer at all
 
 
 @dataclass(frozen=True)
