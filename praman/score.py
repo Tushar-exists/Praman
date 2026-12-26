@@ -68,10 +68,15 @@ def words_of(text: str) -> list[str]:
 
 
 def same(answer: str, expected: str) -> bool:
-    """Right when the expected words are all there without much else around them."""
+    """Right when at least half of the words are shared, and every number is the same.
+
+    Word overlap (F1 of 0.5) is the rule the public benchmark uses. The rule about numbers is
+    stricter: "20 days" shares half its words with "18 days".
+    """
     ours, theirs = words_of(answer), words_of(expected)
+    numbers = [{w for w in words if any(c.isdigit() for c in w)} for words in (ours, theirs)]
     shared = sum(min(ours.count(w), theirs.count(w)) for w in set(theirs))
-    return bool(theirs) and shared == len(theirs) and len(ours) <= len(theirs) + 6
+    return numbers[0] == numbers[1] and shared > 0 and 4 * shared >= len(ours) + len(theirs)
 
 
 def outcome(item: Item, answer_above: float) -> str:

@@ -13,10 +13,12 @@ def item(expected, answer, confidence=5.0):
     return Item("?", expected, answer, confidence, None, True)
 
 
-def test_right_means_the_expected_words_and_little_else():
+def test_right_means_mostly_the_same_words_and_the_same_numbers():
     assert same("18 days", "18 days")
     assert same("about 18 days of leave", "18 days")
-    assert not same("18", "18 days")
+    assert same("0.8", "Threshold 0.8")
+    assert not same("20 days", "18 days")
+    assert not same("18 days", "a few days")
     assert not same("Staff get 18 days of paid leave and six more carry over", "18 days")
 
 

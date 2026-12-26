@@ -15,6 +15,7 @@ Most RAG code is the same everywhere: split, embed, search, rerank, prompt. The 
 - Test questions come from a language model that sees one passage at a time, or from you. A question is kept only if its answer is in the passage word for word and isn't given away by the question.
 - Eight questions that no company document answers are added. The right reply to them is a refusal.
 - Every method answers every question. One half of the questions picks the method and threshold. The score is measured on the other half.
+- An answer is right if it shares at least half of its words with the expected one, as in the public benchmark, and every number matches.
 - Each question ends in one of four ways: right, rightly refused, not answered, or wrong.
 - Right is +1, no answer is 0, wrong is −1. So the threshold settles where silence beats guessing.
 - **The dial** sets a limit instead: at most 5%, 10% or 20% of answers wrong. It is set on one half and checked on the other.
