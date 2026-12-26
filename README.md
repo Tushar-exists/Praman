@@ -24,7 +24,7 @@
   <a href="docs/ROADMAP.md"><b>Roadmap</b></a>
 </p>
 
-## Three calls instead of a pipeline
+## Two calls instead of a pipeline
 
 ```python
 import requests
