@@ -4,6 +4,8 @@
 
 **[Open the live dashboard](https://tushar-exists.github.io/Praman/)**. It opens with a tested example.
 
+<p align="center"><a href="https://tushar-exists.github.io/Praman/"><img src="assets/dashboard.png" alt="The Praman dashboard: one answer, the words in the document that prove it, and a square for every test question" width="100%"></a></p>
+
 ```python
 import requests
 
