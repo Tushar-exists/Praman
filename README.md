@@ -32,6 +32,21 @@ reply["sources"]  # the passages behind it
 
 The score comes from questions that were not used to choose anything.
 
+## How right is it?
+
+On 1,200 public questions that were never used for tuning. A third are English, a third Hindi, and a third have no answer in the documents.
+
+| | Basic RAG | Praman |
+|---|---|---|
+| English questions right | 77% | 72% |
+| Hindi questions right | 46% | 46% |
+| Refuses when there is no answer | 0% | **81%** |
+| **Right when it does answer** | **41%** | **68%** (65–72%) |
+
+Basic RAG here means the same reading model with meaning search only, and it always answers. Praman gives up a few right answers to avoid most of the wrong ones. All the tables, with ranges, are in the `Report` workflow.
+
+**The limit on wrong answers is not a guarantee yet.** Set to 10% on this benchmark, 14% of its answers were wrong (23 of 170). The dashboard shows the upper bound for your own test, and says when there are too few questions to be sure.
+
 ## Run it
 
 ```bash

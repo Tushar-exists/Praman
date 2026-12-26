@@ -13,11 +13,12 @@ In order. Each step leaves something that works.
 ## 1. Go live
 - [x] Compare models for the reading step and keep the best one
 - [ ] A test from a real regulator: index its rules, ask the questions from its official FAQ, and never index the FAQ
-- [ ] Try the language model. `Writer` has only been tested with stand-ins, because nothing here had a GPU. Check written answers, citations and "Write a test for me" with the real model
-- [ ] Merge `rag-api` into `main`. This replaces the live site
-- [ ] Put the merge commit in `space/requirements.txt`, then upload the three files in `space/` to the Hugging Face Space
-- [ ] On the live site: create a project, upload a PDF, write a test, run it, ask in both styles
-- [ ] Set `weak_below` and `answer_above` in `Settings` from the "Tuned:" line of the latest `Report` job. They are the defaults for projects that have no test yet
+- [ ] Make the limit on wrong answers hold. At 10% the benchmark gives 14%. Try a second model that checks each answer against its passage
+- [x] Try the language model. `Writer` has only been tested with stand-ins, because nothing here had a GPU. Check written answers, citations and "Write a test for me" with the real model
+- [x] Merge `rag-api` into `main`. This replaces the live site
+- [x] Put the merge commit in `space/requirements.txt`, then upload the three files in `space/` to the Hugging Face Space
+- [x] On the live site: create a project, upload a PDF, write a test, run it, ask in both styles
+- [x] Set `weak_below` and `answer_above` in `Settings` from the "Tuned:" line of the latest `Report` job. They are the defaults for projects that have no test yet
 
 ## 2. Activity page
 The API is ready: `GET /v1/requests` and `POST /v1/requests/{id}/verdict`.

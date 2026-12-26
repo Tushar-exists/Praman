@@ -29,7 +29,7 @@ class Settings:
     wide_candidates: int = 100  # passages reranked when the first try looks weak
     read: int = 5  # passages the reader sees
     weak_below: float = 0.65  # best rerank score that triggers the wider search
-    answer_above: float = 1.5  # reader confidence needed to answer at all
+    answer_above: float = 3.0  # reader confidence needed to answer at all
 
 
 @dataclass(frozen=True)

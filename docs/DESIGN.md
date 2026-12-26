@@ -45,9 +45,11 @@ Search was good and answers were not, so I compared three models on the same que
 I expected the language model to win. It had to copy the exact words, ran in 4-bit form, and one prompt was tried, so this says little about language models in general. It does say which one to use here. 200 answerable, 200 unanswerable and 80 Hindi questions, on a 4-core machine. Repeat it with the `Readers` workflow.
 
 ## What broke
-**The dial made a promise it couldn't keep.** With the old reader, "at most 10% wrong" gave 22% wrong on unseen questions. The model was often sure and wrong, so no threshold could separate the two. The fix was a better reader, not a stricter number.
+**The dial made a promise it couldn't keep.** With the old reader, "at most 10% wrong" gave 22% wrong on unseen questions. The model was often sure and wrong, so no threshold could separate the two. The better reader brought it down to 14% (23 of 170 answers, so the true rate could be 19%). That still breaks the promise, so the dashboard calls it a limit you ask for, and shows what was measured beside it. The likely cause is that the tuning articles and the test articles differ, as any two sets of documents do.
 
 **It answered with confidence and was wrong.** "When was the first iPhone released?" returned the date of an iPod. The passages held no answer, and the threshold was a guess. That is why every project now gets its own threshold from its own test, and why the test includes questions with no answer.
+
+**Free GPU time was not for visitors.** Written answers worked in theory, and the first live test was refused: people coming from another website get almost no GPU time. The server now writes on its CPU when that happens, in about 8 seconds.
 
 **The benchmark needed ten hours.** It ran one question every 15 seconds and hit the time limit a quarter of the way through. It is now split between 16 machines.
 
