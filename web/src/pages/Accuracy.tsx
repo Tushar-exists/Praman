@@ -33,7 +33,7 @@ function Results({ report, view: { project, apiKey, run, refresh } }: { report: 
   const [allowed, setAllowed] = useState<Allowed>(report.allowed);
   const dial = report.dial.find((d) => d.allowed === allowed)!;
   const shown = report.items.map((item, at) => ({ item, outcome: dial.outcomes[at] })).filter(({ item }) => item.held_out);
-  const [at, setAt] = useState(() => Math.max(0, shown.findIndex((s) => s.outcome === "right")));
+  const [at, setAt] = useState(() => opening(shown));
   const { item, outcome } = shown[at];
   const total = shown.length;
   const turn = (value: Allowed) => {
@@ -44,7 +44,7 @@ function Results({ report, view: { project, apiKey, run, refresh } }: { report: 
   return (
     <>
       <div className="mb-6 flex flex-wrap items-end justify-between gap-4">
-        <div><h2 className="text-[28px] leading-9 font-semibold tracking-[-0.01em]">{dial.score.right + dial.score.refused} of {total} handled correctly</h2><p className="text-soft">Praman tested itself on questions about {project.name}.</p></div>
+        <div><h2 className="text-[28px] leading-9 font-semibold tracking-[-0.01em]">{dial.score.right + dial.score.refused} of {total} handled correctly</h2><p className="text-soft">Praman answers from your documents and shows the proof. Here it tests itself on {project.name}.</p></div>
         <ul className="flex flex-wrap gap-x-5 gap-y-1">{ORDER.map((o) => <li key={o} className="flex items-center gap-2"><Square outcome={o} />{OUTCOMES[o].label}<b className="font-semibold">{dial.score[o]}</b></li>)}</ul>
       </div>
 
@@ -75,6 +75,12 @@ function Results({ report, view: { project, apiKey, run, refresh } }: { report: 
       <p className="mt-4 mb-10 text-[13px] text-soft">The method and the limit were chosen with half of the questions. Everything here is measured on the other {total}.</p>
     </>
   );
+}
+
+/** Opens on the right answer that says the most. */
+function opening(shown: { item: Item; outcome: Outcome }[]) {
+  const size = shown.map(({ item, outcome }) => (outcome === "right" ? item.answer!.length : 0));
+  return size.indexOf(Math.max(...size));
 }
 
 /** Says how far a small test can be trusted, instead of turning it into a promise. */

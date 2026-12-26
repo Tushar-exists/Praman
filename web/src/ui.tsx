@@ -45,7 +45,7 @@ export const Empty = ({ icon: Icon, title, children }: { icon: LucideIcon; title
 
 /** A marker stroke across a page. */
 export const Mark = ({ className = "size-6" }: { className?: string }) => (
-  <svg className={className} viewBox="0 0 24 24" aria-hidden="true"><rect width="24" height="24" rx="5" fill="var(--color-ink)" /><path d="M5 8h14M5 17h7" stroke="#fff" strokeWidth="1.8" strokeLinecap="round" /><path d="M5 12.5h14" stroke="var(--color-proof)" strokeWidth="4" /></svg>
+  <svg className={className} width="24" height="24" viewBox="0 0 24 24" aria-hidden="true"><rect width="24" height="24" rx="5" fill="var(--color-ink)" /><path d="M5 8h14M5 17h7" stroke="#fff" strokeWidth="1.8" strokeLinecap="round" /><path d="M5 12.5h14" stroke="var(--color-proof)" strokeWidth="4" /></svg>
 );
 
 export function Modal({ label, onClose, children }: { label: string; onClose: () => void; children: ReactNode }) {
