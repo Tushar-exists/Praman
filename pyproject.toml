@@ -11,7 +11,7 @@ dependencies = [
   "numpy>=1.26",
   "pypdf>=5",
   "sentence-transformers>=3",
-  "protobuf",
+  "protobuf>=6.31",
   "sentencepiece",
   "torch>=2.2",
   "transformers>=4.44,<5",
