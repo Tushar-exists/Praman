@@ -30,7 +30,7 @@ The first `serve` downloads about 2 GB of models. On a CPU, quoted answers work.
 | File | Job |
 |---|---|
 | `praman/pipeline.py` | One question from search to answer. `METHODS` lists the five ways to search |
-| `praman/score.py` | Runs a test with every method, picks the winner, makes the report |
+| `praman/score.py` | Runs a test with every method, picks the winner, sets the dial, makes the report |
 | `praman/writer.py` | The language model: written answers with citations, and test questions |
 | `praman/engine.py` | Joins the two above. `space/app.py` replaces it with a version that borrows a GPU |
 | `praman/index.py` | Word search (BM25) and meaning search (vectors) over passages |
@@ -38,8 +38,8 @@ The first `serve` downloads about 2 GB of models. On a CPU, quoted answers work.
 | `praman/store.py` | SQLite and files: projects, keys, documents, tests, reports, request log |
 | `praman/server.py` | The HTTP API under `/v1` |
 | `praman/sample.py`, `sample_files/` | The read-only sample project, with a test written by hand |
-| `evals/` | The separate benchmark on 2,400 public questions. Runs in GitHub Actions |
-| `web/src/` | React dashboard. `App.tsx` is the frame, `views.tsx` the pages, `api.ts` every server call |
+| `evals/` | The separate benchmark on 2,400 public questions. Runs in GitHub Actions. `readers.py` compares models for the last step |
+| `web/src/` | React dashboard. `App.tsx` is the frame, `pages/` the four pages, `Receipt.tsx` an answer with its proof, `api.ts` every server call |
 | `space/` | The hosted demo on Hugging Face |
 
 ## Rules
@@ -56,7 +56,7 @@ The first `serve` downloads about 2 GB of models. On a CPU, quoted answers work.
 
 ## Look of the dashboard
 
-Enterprise product, not a landing-page template. Ink on pale paper, two typefaces, square corners. Yellow means "this is the proof" and nothing else. Little text, `lucide-react` icons, one main button per page. Check every change at 1440 and 390 pixels wide.
+Light, white pages, Mukta for text (it covers Hindi) and IBM Plex Mono for code, Tailwind 4. Main buttons are black. Yellow is painted only behind words that prove an answer. The first screen is one real answer with its proof, then a square for every test question. Little text, `lucide-react` icons. Check every change at 1440 and 390 pixels wide.
 
 ## Things that already caught us out
 

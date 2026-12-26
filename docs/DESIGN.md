@@ -15,7 +15,10 @@ Most RAG code is the same everywhere: split, embed, search, rerank, prompt. The 
 - Test questions come from a language model that sees one passage at a time, or from you. A question is kept only if its answer is in the passage word for word and isn't given away by the question.
 - Eight questions that no company document answers are added. The right reply to them is a refusal.
 - Every method answers every question. One half of the questions picks the method and threshold. The score is measured on the other half.
-- Right is +1, a refusal is 0, wrong is −1. So the threshold settles where silence beats guessing.
+- Each question ends in one of four ways: right, rightly refused, not answered, or wrong.
+- Right is +1, no answer is 0, wrong is −1. So the threshold settles where silence beats guessing.
+- **The dial** sets a limit instead: at most 5%, 10% or 20% of answers wrong. It is set on one half and checked on the other.
+- **A small test can't prove much, and the dashboard says so.** 0 wrong out of 8 answers still allows a true rate of 31%. The upper limit shown is the exact binomial one, at 95%. To rely on 10%, a test needs at least 29 answers with none wrong.
 - If two methods tie, the simpler and faster one wins.
 
 ## Trade-offs
@@ -29,7 +32,20 @@ Most RAG code is the same everywhere: split, embed, search, rerank, prompt. The 
 | **Exact vector search** | Always finds the nearest passage, about 1 ms for 20,000 | Needs an approximate index beyond a few million |
 | **Keys in the browser** | No accounts to build yet | Anyone with the key has the project |
 
+## Which model reads
+Search was good and answers were not, so I compared three models on the same questions and passages. None of them chose or tuned anything on these questions.
+
+| Given what search found | English right | Hindi right | Refused when it should | Time |
+|---|---|---|---|---|
+| XLM-R base (the old one) | 50% | 15% | 91% | 0.8 s |
+| Qwen3-4B, told to quote or refuse | 37% | 18% | 79% | 25.6 s |
+| **XLM-R large** | **66%** | **41%** | 88% | 3.3 s |
+
+I expected the language model to win. It had to copy the exact words, ran in 4-bit form, and one prompt was tried, so this says little about language models in general. It does say which one to use here. 200 answerable, 200 unanswerable and 80 Hindi questions, on a 4-core machine. Repeat it with the `Readers` workflow.
+
 ## What broke
+**The dial made a promise it couldn't keep.** With the old reader, "at most 10% wrong" gave 22% wrong on unseen questions. The model was often sure and wrong, so no threshold could separate the two. The fix was a better reader, not a stricter number.
+
 **It answered with confidence and was wrong.** "When was the first iPhone released?" returned the date of an iPod. The passages held no answer, and the threshold was a guess. That is why every project now gets its own threshold from its own test, and why the test includes questions with no answer.
 
 **The benchmark needed ten hours.** It ran one question every 15 seconds and hit the time limit a quarter of the way through. It is now split between 16 machines.

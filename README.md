@@ -2,10 +2,12 @@
 
 **Praman** (प्रमाण, "proof") is RAG as an API. Upload your documents, call one endpoint, and see on a dashboard how often it is right.
 
+**[Open the live dashboard](https://tushar-exists.github.io/Praman/)**. It opens with a tested example.
+
 ```python
 import requests
 
-API, KEY = "http://127.0.0.1:8000/v1", {"Authorization": "Bearer pk_..."}
+API, KEY = "https://xzist09-praman.hf.space/v1", {"Authorization": "Bearer YOUR_KEY"}
 
 requests.post(f"{API}/documents?name=policy.pdf", headers=KEY, data=open("policy.pdf", "rb"))
 reply = requests.post(
@@ -23,7 +25,8 @@ reply["sources"]  # the passages behind it
 | **Search** | By words, by meaning, or both, with reranking and a second, wider look |
 | **Choose** | Tries five methods on your documents and keeps the one that works best |
 | **Prove** | Every answer points to its source. If there is no proof, it says so |
-| **Measure** | Writes a test from your documents and reports right, wrong and not answered |
+| **Measure** | Writes a test from your documents and shows what happened to every question |
+| **Limit** | You say how many wrong answers you'll accept. It answers less, and tells you if the test is too small to be sure |
 
 The score comes from questions that were not used to choose anything.
 

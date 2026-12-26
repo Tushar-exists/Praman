@@ -6,15 +6,13 @@ In order. Each step leaves something that works.
 - API: projects with keys, documents, ask, tests, report, request log, verdicts
 - Five search methods, chosen automatically for each project
 - Test questions written from your documents, or added by hand
-- Dashboard: Accuracy, Ask, Documents, Tests, API
+- Dashboard: Accuracy, Ask, Documents, API
+- The dial: a limit on wrong answers, with an honest upper bound
 - A sample project that works while the server sleeps
 
 ## 1. Go live
-- [ ] Raise the sample score. The first run with the real models, in the `Sample` job on 26 December 2026, was **14 right, 1 missed, 4 wrong** out of 19 held-out questions. It chose plain hybrid search. Fix the pipeline, not the test. What to look at first:
-  - **Hindi.** Only 1 of the 3 Hindi questions was right. The passage is often found, and the reading model then marks the wrong words
-  - **Reranking puts the right passage first more often (83% against 75%) but answers fewer questions right (68% against 74%).** So the reading step is the weak link, not the search
-  - **Guesses.** "Which company bought Kavach?" got "Indian Railways". The written style may refuse better, so measure it
-  - 19 questions is a small test. One question is worth 5 points, so don't trust a small gain
+- [x] Compare models for the reading step and keep the best one
+- [ ] A test from a real regulator: index its rules, ask the questions from its official FAQ, and never index the FAQ
 - [ ] Try the language model. `Writer` has only been tested with stand-ins, because nothing here had a GPU. Check written answers, citations and "Write a test for me" with the real model
 - [ ] Merge `rag-api` into `main`. This replaces the live site
 - [ ] Put the merge commit in `space/requirements.txt`, then upload the three files in `space/` to the Hugging Face Space
