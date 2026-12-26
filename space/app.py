@@ -15,14 +15,13 @@ from praman.store import Store
 from praman.writer import Writer
 
 SAMPLE = "https://tushar-exists.github.io/Praman/sample.json"
-SMALL_WRITER = "Qwen/Qwen3-1.7B"  # quick enough without a GPU
 
 logging.basicConfig(level=logging.INFO)
 fast, steady = (
     Praman(None, Embedder(device=d), Reranker(device=d), Reader(device=d)) for d in ("cuda", "cpu")
 )
 on_gpu = Engine(fast, Writer())
-on_cpu = Engine(steady, Writer(SMALL_WRITER, device="cpu"), max_written=14)
+on_cpu = Engine(steady, Writer(device="cpu"), max_written=20)
 
 
 @spaces.GPU(duration=20)
