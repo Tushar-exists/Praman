@@ -1,159 +1,100 @@
-import { ArrowRight, BookOpen, Check, CodeXml, FileText, FileUp, ListOrdered, LoaderCircle, Quote, Search, Sparkles, X } from "lucide-react";
-import { Component, lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState, type FormEvent, type ReactNode } from "react";
-import { ask, examples, places, upload, wake, type Document, type Places, type Reply } from "./api";
-import { pieces } from "./quote";
-import measured from "./results.json";
+import { useCallback, useEffect, useState } from "react";
+import { BookOpen, CodeXml, FileText, Gauge, KeyRound, ListChecks, MessageSquareQuote, Plus } from "lucide-react";
+import { api, create, Problem, sample, SAMPLE_KEY, wake, type Project, type Sample } from "./api";
+import { load, save, type Saved } from "./saved";
+import { Accuracy, Api, Ask, Documents, Tests, type View } from "./views";
 
-interface Version {
-  name: string;
-  en: number;
-  hi: number;
-  none: number;
-}
-const results = measured as { versions: Version[]; note: string };
-
-const Map = lazy(() => import("./Map"));
 const REPO = "https://github.com/Tushar-exists/Praman";
-const percent = (x: number) => `${Math.round(x * 100)}%`;
-
-/** Without WebGL the map throws. The answers don't need it. */
-class Optional extends Component<{ children: ReactNode }, { failed: boolean }> {
-  state = { failed: false };
-  static getDerivedStateFromError = () => ({ failed: true });
-  render = () => (this.state.failed ? null : this.props.children);
-}
+const PAGES = [
+  { id: "accuracy", label: "Accuracy", icon: Gauge, view: Accuracy },
+  { id: "ask", label: "Ask", icon: MessageSquareQuote, view: Ask },
+  { id: "documents", label: "Documents", icon: FileText, view: Documents },
+  { id: "tests", label: "Tests", icon: ListChecks, view: Tests },
+  { id: "api", label: "API", icon: KeyRound, view: Api },
+];
+const SAMPLE: Saved = { name: "Kavach docs (sample)", key: SAMPLE_KEY };
 
 export default function App() {
-  const [map, setMap] = useState<Places | null>(null);
-  const [ready, setReady] = useState<Reply[]>([]);
-  const [text, setText] = useState("");
-  const [reply, setReply] = useState<Reply | null>(null);
+  const [saved, setSaved] = useState(load);
+  const [current, setCurrent] = useState<Saved>(() => load().at(-1) ?? SAMPLE);
+  const [page, setPage] = useState(() => location.hash.slice(1));
+  const [project, setProject] = useState<Project | null>(null);
+  const [ready, setReady] = useState<Sample | null>(null);
   const [busy, setBusy] = useState("");
   const [error, setError] = useState("");
-  const [document, setDocument] = useState<Document | null>(null);
-  const picker = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
-    places().then(setMap, () => undefined);
-    examples().then(setReady, () => undefined);
+    const follow = () => { setPage(location.hash.slice(1)); setError(""); };
+    addEventListener("hashchange", follow);
     wake();
+    return () => removeEventListener("hashchange", follow);
   }, []);
+  useEffect(() => save(saved), [saved]);
 
-  const run = useCallback(async (work: () => Promise<void>, label: string) => {
+  const refresh = useCallback(async () => {
+    if (current.key === SAMPLE_KEY) {
+      const found = await sample();
+      setReady(found);
+      setProject(found.project);
+    } else setProject(await api(current.key).project());
+  }, [current]);
+
+  const run: View["run"] = useCallback(async (label, work) => {
     setBusy(label);
     setError("");
     try {
       await work();
     } catch (problem) {
       setError((problem as Error).message);
+      if (problem instanceof Problem && problem.code === 401) {
+        setSaved((all) => all.filter((p) => p.key !== current.key));
+        setCurrent(SAMPLE);
+      }
     }
     setBusy("");
-  }, []);
+  }, [current]);
 
-  function submit(event: FormEvent) {
-    event.preventDefault();
-    const question = text.trim();
-    if (question.length < 3 || busy) return;
-    const known = !document && ready.find((r) => r.question === question);
-    if (known) return setReply(known);
-    run(async () => setReply(await ask(question, document?.document)), "Looking for proof");
-  }
+  useEffect(() => { setProject(null); run("Opening", refresh); }, [refresh, run]);
 
-  function clear() {
-    setReply(null);
-    setText("");
-    setError("");
-  }
+  const start = () => {
+    const name = prompt("Name your project");
+    if (name?.trim()) run("Creating", async () => {
+      const { key } = await create(name.trim());
+      setSaved((all) => [...all, { name: name.trim(), key }]);
+      setCurrent({ name: name.trim(), key });
+      location.hash = "documents";
+    });
+  };
 
-  const proof = reply?.status === "answered" ? reply.evidence[0].position : null;
-  const candidates = useMemo(() => (reply && !document ? reply.candidates : []), [reply, document]);
-
+  if (!PAGES.some((p) => p.id === page)) return <Landing start={start} />;
+  const { view: Page, label } = PAGES.find((p) => p.id === page)!;
   return (
-    <div className={`app ${reply ? "answered" : ""}`}>
-      <div className="map" aria-hidden="true">
-        {map && !document && <Optional><Suspense fallback={null}><Map places={map} candidates={candidates} proof={proof} /></Suspense></Optional>}
-      </div>
-      <header>
-        <button className="brand" onClick={clear}><mark>Praman</mark></button>
-        <nav>{results.versions.length > 0 && <a href="#results"><ListOrdered size={17} />Results</a>}<a href={`${REPO}/blob/main/docs/DESIGN.md`}><BookOpen size={17} />Design notes</a><a href={REPO}><CodeXml size={17} />Source code</a></nav>
-      </header>
+    <div className="console">
+      <aside>
+        <a className="brand" href="#"><mark>Praman</mark></a>
+        <select aria-label="Project" value={current.key} onChange={(e) => setCurrent([SAMPLE, ...saved].find((p) => p.key === e.target.value)!)}>
+          {[SAMPLE, ...saved].map((p) => <option key={p.key} value={p.key}>{p.name}</option>)}
+        </select>
+        <button className="new" onClick={start}><Plus size={16} />New project</button>
+        <nav>{PAGES.map(({ id, label, icon: Icon }) => <a key={id} href={`#${id}`} aria-current={id === page ? "page" : undefined}><Icon size={18} />{label}</a>)}</nav>
+        <a className="foot" href={REPO}><CodeXml size={16} />Source code</a>
+      </aside>
       <main>
-        {!reply && <h1>Ask anything.<br />See the <mark>proof</mark>.</h1>}
-        <form onSubmit={submit}>
-          <div className="box">
-            <input value={text} onChange={(e) => setText(e.target.value)} maxLength={500} placeholder={document ? `Ask about ${document.name}` : "Ask in English or Hindi"} aria-label="Question" />
-            <button className="go" aria-label="Ask" disabled={!!busy}>{busy ? <LoaderCircle className="spin" size={20} /> : <ArrowRight size={20} />}</button>
-          </div>
-          <div className="source">
-            {document
-              ? <span><FileText size={16} />{document.name}<button type="button" aria-label="Go back to Wikipedia" onClick={() => { setDocument(null); clear(); }}><X size={15} /></button></span>
-              : <span><BookOpen size={16} />20,300 Wikipedia passages</span>}
-            <button type="button" disabled={!!busy} onClick={() => picker.current?.click()}><FileUp size={16} />Use my document</button>
-            <input ref={picker} type="file" hidden accept=".pdf,.txt,.md" onChange={(e) => {
-              const file = e.target.files?.[0];
-              e.target.value = "";
-              if (file) run(async () => { setDocument(await upload(file)); setReply(null); setText(""); }, "Reading your document");
-            }} />
-          </div>
-          {(busy || error) && <p role="status" className={error ? "error" : "soft"}>{error || busy}</p>}
-        </form>
-        {!reply && !document && ready.length > 0 && (
-          <ul className="examples">{ready.map((r) => <li key={r.question}><button onClick={() => { setText(r.question); setReply(r); setError(""); }}>{r.question}</button></li>)}</ul>
-        )}
-        {reply && <Answer key={reply.question} reply={reply} />}
+        <h1>{label}</h1>
+        {(busy || error) && <p role="status" className={error ? "notice error" : "notice"}>{error || `${busy}…`}</p>}
+        {project && <Page key={project.id} project={project} apiKey={current.key} ready={ready} busy={!!busy} run={run} refresh={refresh} />}
       </main>
-      {results.versions.length > 0 && <Results />}
     </div>
   );
 }
 
-function Answer({ reply }: { reply: Reply }) {
-  const [open, setOpen] = useState(0);
-  const { evidence, status, answer, quote } = reply;
-  const shown = evidence[open];
-  const seconds = Object.values(reply.timings_ms).reduce((a, b) => a + b, 0) / 1000;
-  if (!shown) return <article><h2 className="refusal">I can't prove an answer.</h2></article>;
+function Landing({ start }: { start: () => void }) {
   return (
-    <article>
-      {status === "answered" ? <h2>{answer}</h2> : <h2 className="refusal">I can't prove an answer.</h2>}
-      <figure>
-        <blockquote>{pieces(shown.text, open === 0 && status === "answered" ? quote : null).map(({ text, mark }, i) =>
-          mark ? <mark key={i} className={mark}>{text}</mark> : <span key={i}>{text}</span>)}</blockquote>
-        <figcaption>{status === "answered" ? shown.title : `Closest passage: ${shown.title}`}</figcaption>
-      </figure>
-      <ol className="found" aria-label="Passages considered">
-        {evidence.map((e, i) => (
-          <li key={e.id}>
-            <button aria-pressed={i === open} onClick={() => setOpen(i)}>
-              {i === 0 && status === "answered" ? <Check size={16} /> : <Quote size={16} />}
-              <b>{e.title}</b>
-              <span title="Place in word search"><Search size={13} />{e.ranks.words ?? "–"}</span>
-              <span title="Place in meaning search"><Sparkles size={13} />{e.ranks.meaning ?? "–"}</span>
-              <span title="Place after reranking"><ListOrdered size={13} />{e.ranks.rerank}</span>
-            </button>
-          </li>
-        ))}
-      </ol>
-      <p className="soft">{reply.candidates.length} passages compared in {seconds.toFixed(1)} s{reply.searched_wider && ", after a second, wider search"}</p>
-    </article>
-  );
-}
-
-function Results() {
-  return (
-    <section id="results">
-      <h2>How often is it right?</h2>
-      <div className="scores">
-        {results.versions.map((version, i) => (
-          <div key={version.name} className={i === results.versions.length - 1 ? "ours" : ""}>
-            <h3>{version.name}</h3>
-            {(["en", "hi", "none"] as const).map((group) => (
-              <div key={group} className="bar"><span>{{ en: "English", hi: "Hindi", none: "No answer exists" }[group]}</span><i><u style={{ width: percent(version[group]) }} /></i><b>{percent(version[group])}</b></div>
-            ))}
-          </div>
-        ))}
-      </div>
-      <p>{results.note}</p>
-    </section>
+    <div className="landing">
+      <header><a className="brand" href="#"><mark>Praman</mark></a><nav><a href={`${REPO}/blob/main/docs/DESIGN.md`}><BookOpen size={17} />Design notes</a><a href={REPO}><CodeXml size={17} />Source code</a></nav></header>
+      <h1>Stop writing<br />RAG code.</h1>
+      <p>Upload your documents and call one API. Praman tests itself on them and <mark>shows how often it is right</mark>.</p>
+      <div className="actions"><button className="main" onClick={start}><Plus size={18} />Create a project</button><a className="second" href="#accuracy"><Gauge size={18} />Open the sample</a></div>
+    </div>
   );
 }

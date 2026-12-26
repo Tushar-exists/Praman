@@ -1,10 +1,5 @@
-import json
-
-import numpy as np
-
 from praman.index import Index
-from praman.library import MAX_DOCUMENTS, WORDS, Library, split
-from praman.map import write
+from praman.library import WORDS, split
 
 from .fakes import PASSAGES, FakeEmbedder
 
@@ -21,18 +16,7 @@ def test_passages_end_at_sentences_in_english_and_hindi():
     assert all(len(p.text.split()) <= WORDS for p in passages)
 
 
-def test_old_documents_make_room_for_new_ones():
-    library = Library(FakeEmbedder())
-    keys = [library.add("a", f"metro {n}".encode())[0] for n in range(MAX_DOCUMENTS)]
-    library.get(keys[0])
-    library.add("b", b"chai")
-    assert library.get(keys[0]) and not library.get(keys[1])
-
-
-def test_the_map_has_a_place_and_a_title_for_every_passage(tmp_path):
-    index = Index.build(PASSAGES, FakeEmbedder())
-    write(index, np.arange(9.0).reshape(3, 3), tmp_path)
-    places = np.fromfile(tmp_path / "map.bin", "<i2").reshape(-1, 3)
-    content = json.loads((tmp_path / "map.json").read_text())
-    assert places.shape == (3, 3) and abs(places).max() == 32767
-    assert [content["titles"][n] for n in content["title_of"]] == [p.title for p in PASSAGES]
+def test_every_passage_has_its_own_place():
+    places = Index.build(PASSAGES * 2, FakeEmbedder()).places()
+    assert len(places) == 6 and all(len(p) == 3 for p in places)
+    assert Index.empty().places() == []

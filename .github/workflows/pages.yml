@@ -23,16 +23,9 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
-      - uses: actions/cache@v4
-        id: index
-        with:
-          path: data/index
-          key: index-${{ hashFiles('praman/data.py', 'praman/index.py', 'praman/models.py') }}
       - run: |
           pip install torch --index-url https://download.pytorch.org/whl/cpu
-          pip install -e '.[map]'
-      - if: steps.index.outputs.cache-hit != 'true'
-        run: python -m praman index
+          pip install -e '.[site]'
       - run: python -m praman site
       - uses: actions/setup-node@v4
         with:
@@ -41,7 +34,6 @@ jobs:
           cache-dependency-path: web/package-lock.json
       - run: npm ci && npm test && npm run build
         working-directory: web
-      - run: tar -czf site/index.tar.gz -C data index
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v3
         with:
