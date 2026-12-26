@@ -44,3 +44,11 @@ class FakeReader:
 def make_praman(**settings) -> Praman:
     index = Index.build(PASSAGES, FakeEmbedder())
     return Praman(index, FakeEmbedder(), FakeReranker(), FakeReader(), Settings(**settings))
+
+
+class FakeWriter:
+    def answer(self, question, passages):
+        return "It costs 2002 rupees [1]." if "etro" in question else None
+
+    def questions(self, passages):
+        return []

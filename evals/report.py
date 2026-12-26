@@ -6,6 +6,7 @@ import numpy as np
 
 from evals.metrics import interval, recall_at, reciprocal_rank, token_f1
 from praman.pipeline import fuse
+from praman.score import ALLOWED, could_be
 
 RIGHT_F1 = 0.5  # word overlap with the reference answer that counts as a right answer
 
@@ -61,6 +62,33 @@ def tune(rows: list[dict]) -> tuple[float, float]:
         options, key=lambda t: balanced(rows, lambda r: outcome(r, corrected(r, weak_below), t))
     )
     return weak_below, float(answer_above)
+
+
+def dial(tuning: list[dict], test: list[dict], ranking) -> list[str]:
+    """Sets the threshold on the tuning articles, then counts wrong answers on the others."""
+
+    def scored(rows):
+        for row in rows:
+            answer, confidence = read(row, ranking(row))
+            right = row["group"] != "none" and token_f1(answer, row["answers"]) >= RIGHT_F1
+            yield confidence, right
+
+    lines = []
+    known, unseen = sorted(scored(tuning), reverse=True), list(scored(test))
+    answerable = sum(row["group"] != "none" for row in test)
+    for allowed in ALLOWED:
+        threshold, bad = np.inf, 0
+        for place, (confidence, right) in enumerate(known, 1):
+            bad += not right
+            if bad / place <= allowed:
+                threshold = confidence
+        given = [right for confidence, right in unseen if confidence >= threshold]
+        wrong = given.count(False)
+        lines.append(
+            f"| {allowed:.0%} | {len(given)} | {wrong} ({wrong / max(1, len(given)):.0%}) "
+            f"| {could_be(wrong, len(given)):.0%} | {given.count(True) / answerable:.0%} |"
+        )
+    return lines
 
 
 def percent(values) -> str:
@@ -131,6 +159,13 @@ def main() -> None:
         r["group"] != "none" and token_f1(a, r["answers"]) >= RIGHT_F1 for r, a, _ in answers
     ]
     print(f"Without refusing, it would be right {percent(everything)} of the time.")
+
+    print("\n## The dial, in English\n")
+    print("| Wrong answers allowed | Answers given | Wrong | Could be up to | Answerable, right |")
+    print("|---|---|---|---|---|")
+    english = [r for r in rows if r["group"] != "hi"]
+    halves = [[r for r in english if r["split"] == part] for part in ("tune", "test")]
+    print("\n".join(dial(*halves, final)))
 
     print("\n## Time per question on a 4-core GitHub runner, no GPU\n")
     widened = [max(r["rerank"][:20], default=-np.inf) < weak_below for r in test]

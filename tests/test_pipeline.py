@@ -32,7 +32,7 @@ def test_refuses_without_proof():
 
 def test_the_reply_shows_where_each_search_placed_the_proof():
     result = make_praman().ask("When did the Delhi Metro open?")
-    assert result.evidence[0].ranks == {"words": 1, "meaning": 1, "rerank": 1}
+    assert result.evidence[0].ranks == {"words": 1, "meaning": 1, "final": 1}
     assert result.evidence[0].position in result.candidates
 
 

@@ -1,159 +1,141 @@
-import { ArrowRight, BookOpen, Check, CodeXml, FileText, FileUp, ListOrdered, LoaderCircle, Quote, Search, Sparkles, X } from "lucide-react";
-import { Component, lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState, type FormEvent, type ReactNode } from "react";
-import { ask, examples, places, upload, wake, type Document, type Places, type Reply } from "./api";
-import { pieces } from "./quote";
-import measured from "./results.json";
+import { BookOpen, ChevronsUpDown, CodeXml, Files, KeyRound, LoaderCircle, MessageSquareQuote, Plus, Target, TriangleAlert, type LucideIcon } from "lucide-react";
+import { useCallback, useEffect, useState, type ComponentType, type FormEvent } from "react";
+import { api, create, Problem, sample, SAMPLE_KEY, wake, type Project, type Sample } from "./api";
+import Accuracy from "./pages/Accuracy";
+import Api from "./pages/Api";
+import Ask from "./pages/Ask";
+import Documents from "./pages/Documents";
+import { load, save, type Saved } from "./saved";
+import { Button, Mark, Modal } from "./ui";
 
-interface Version {
-  name: string;
-  en: number;
-  hi: number;
-  none: number;
+export interface View {
+  project: Project;
+  apiKey: string;
+  ready: Sample | null;
+  busy: boolean;
+  run: (label: string, work: () => Promise<unknown>) => Promise<void>;
+  refresh: () => Promise<void>;
 }
-const results = measured as { versions: Version[]; note: string };
 
-const Map = lazy(() => import("./Map"));
 const REPO = "https://github.com/Tushar-exists/Praman";
-const percent = (x: number) => `${Math.round(x * 100)}%`;
-
-/** Without WebGL the map throws. The answers don't need it. */
-class Optional extends Component<{ children: ReactNode }, { failed: boolean }> {
-  state = { failed: false };
-  static getDerivedStateFromError = () => ({ failed: true });
-  render = () => (this.state.failed ? null : this.props.children);
-}
+const PAGES: { id: string; label: string; icon: LucideIcon; view: ComponentType<View> }[] = [
+  { id: "accuracy", label: "Accuracy", icon: Target, view: Accuracy },
+  { id: "ask", label: "Ask", icon: MessageSquareQuote, view: Ask },
+  { id: "documents", label: "Documents", icon: Files, view: Documents },
+  { id: "api", label: "API", icon: KeyRound, view: Api },
+];
+const SAMPLE: Saved = { name: "Kavach docs", key: SAMPLE_KEY };
+const current = () => PAGES.find((p) => p.id === location.hash.slice(1)) ?? PAGES[0];
 
 export default function App() {
-  const [map, setMap] = useState<Places | null>(null);
-  const [ready, setReady] = useState<Reply[]>([]);
-  const [text, setText] = useState("");
-  const [reply, setReply] = useState<Reply | null>(null);
+  const [saved, setSaved] = useState(load);
+  const [open, setOpen] = useState<Saved>(() => load().at(-1) ?? SAMPLE);
+  const [page, setPage] = useState(current);
+  const [project, setProject] = useState<Project | null>(null);
+  const [ready, setReady] = useState<Sample | null>(null);
   const [busy, setBusy] = useState("");
   const [error, setError] = useState("");
-  const [document, setDocument] = useState<Document | null>(null);
-  const picker = useRef<HTMLInputElement>(null);
+  const [naming, setNaming] = useState(false);
 
   useEffect(() => {
-    places().then(setMap, () => undefined);
-    examples().then(setReady, () => undefined);
+    const follow = () => { setPage(current()); setError(""); scrollTo(0, 0); };
+    addEventListener("hashchange", follow);
     wake();
+    return () => removeEventListener("hashchange", follow);
   }, []);
+  useEffect(() => save(saved), [saved]);
+  useEffect(() => { document.title = `${page.label} · Praman`; }, [page]);
 
-  const run = useCallback(async (work: () => Promise<void>, label: string) => {
+  const refresh = useCallback(async () => {
+    if (open.key === SAMPLE_KEY) {
+      const found = await sample();
+      setReady(found);
+      setProject(found.project);
+    } else setProject(await api(open.key).project());
+  }, [open]);
+
+  const run: View["run"] = useCallback(async (label, work) => {
     setBusy(label);
     setError("");
     try {
       await work();
     } catch (problem) {
       setError((problem as Error).message);
+      if (problem instanceof Problem && problem.code === 401) {
+        setSaved((all) => all.filter((p) => p.key !== open.key));
+        setOpen(SAMPLE);
+      }
     }
     setBusy("");
-  }, []);
+  }, [open]);
 
-  function submit(event: FormEvent) {
-    event.preventDefault();
-    const question = text.trim();
-    if (question.length < 3 || busy) return;
-    const known = !document && ready.find((r) => r.question === question);
-    if (known) return setReply(known);
-    run(async () => setReply(await ask(question, document?.document)), "Looking for proof");
-  }
+  useEffect(() => { setProject(null); run("Opening", refresh); }, [refresh, run]);
 
-  function clear() {
-    setReply(null);
-    setText("");
-    setError("");
-  }
-
-  const proof = reply?.status === "answered" ? reply.evidence[0].position : null;
-  const candidates = useMemo(() => (reply && !document ? reply.candidates : []), [reply, document]);
+  const start = (name: string) => {
+    setNaming(false);
+    run("Creating your project", async () => {
+      const { key } = await create(name);
+      setSaved((all) => [...all, { name, key }]);
+      setOpen({ name, key });
+      location.hash = "documents";
+    });
+  };
+  const { view: Page } = page;
+  const picker = (
+    <label className="relative block"><span className="sr-only">Project</span>
+      <select value={open.key} onChange={(e) => (e.target.value ? setOpen([SAMPLE, ...saved].find((p) => p.key === e.target.value)!) : setNaming(true))}
+        className="h-10 w-full appearance-none truncate rounded-md border border-line bg-white pr-9 pl-3 font-medium transition-colors duration-100 hover:border-[#c3c5c0]">
+        <option value={SAMPLE_KEY}>Kavach docs</option>
+        {saved.map((p) => <option key={p.key} value={p.key}>{p.name}</option>)}
+        <option value="">New project…</option>
+      </select><ChevronsUpDown size={16} className="pointer-events-none absolute top-3 right-3 text-soft" /></label>
+  );
 
   return (
-    <div className={`app ${reply ? "answered" : ""}`}>
-      <div className="map" aria-hidden="true">
-        {map && !document && <Optional><Suspense fallback={null}><Map places={map} candidates={candidates} proof={proof} /></Suspense></Optional>}
-      </div>
-      <header>
-        <button className="brand" onClick={clear}><mark>Praman</mark></button>
-        <nav>{results.versions.length > 0 && <a href="#results"><ListOrdered size={17} />Results</a>}<a href={`${REPO}/blob/main/docs/DESIGN.md`}><BookOpen size={17} />Design notes</a><a href={REPO}><CodeXml size={17} />Source code</a></nav>
+    <div className="min-h-dvh md:pl-56">
+      <nav aria-label="Main" className="fixed inset-y-0 left-0 z-20 flex w-56 flex-col border-r border-line bg-wash p-3 max-md:hidden">
+        <a href="#accuracy" className="mb-4 flex h-9 items-center gap-2.5 px-2 text-lg font-semibold"><Mark />Praman</a>
+        <div className="mb-5">{picker}</div>
+        <ul className="grid gap-0.5">{PAGES.map((p) => (
+          <li key={p.id}><a href={`#${p.id}`} aria-current={p === page ? "page" : undefined} className="flex h-9 items-center gap-3 rounded-md px-2.5 text-soft transition-colors duration-100 hover:text-ink aria-[current]:bg-white aria-[current]:font-medium aria-[current]:text-ink aria-[current]:shadow-[0_0_0_1px_var(--color-line)]"><p.icon size={17} />{p.label}</a></li>
+        ))}</ul>
+        <ul className="mt-auto grid gap-0.5 text-soft">
+          <li><a className="flex h-9 items-center gap-3 px-2.5 hover:text-ink" href={`${REPO}/blob/main/docs/DESIGN.md`}><BookOpen size={17} />Design notes</a></li>
+          <li><a className="flex h-9 items-center gap-3 px-2.5 hover:text-ink" href={REPO}><CodeXml size={17} />Source code</a></li>
+        </ul>
+      </nav>
+      <nav aria-label="Main" className="fixed inset-x-0 bottom-0 z-20 grid grid-cols-4 border-t border-line bg-white pb-[env(safe-area-inset-bottom)] md:hidden">
+        {PAGES.map((p) => <a key={p.id} href={`#${p.id}`} aria-current={p === page ? "page" : undefined} className="flex h-16 flex-col items-center justify-center text-[12px] leading-5 text-soft aria-[current]:font-medium aria-[current]:text-ink"><p.icon size={20} />{p.label}</a>)}
+      </nav>
+
+      <header className="sticky top-0 z-10 flex h-14 items-center gap-4 border-b border-line bg-white px-4 md:px-8">
+        <h1 className="text-base font-semibold max-md:hidden">{page.label}</h1>
+        <div className="flex min-w-0 flex-1 items-center gap-2.5 md:hidden"><Mark /><div className="min-w-0 flex-1">{picker}</div></div>
+        <span role="status" className="flex items-center gap-2 text-soft max-md:hidden">{busy && <><LoaderCircle size={16} className="animate-spin" />{busy}</>}</span>
+        <Button look="main" icon={Plus} className="ml-auto max-md:w-9 max-md:px-0!" aria-label="Use your documents" onClick={() => setNaming(true)}><span className="max-md:hidden">Use your documents</span></Button>
       </header>
-      <main>
-        {!reply && <h1>Ask anything.<br />See the <mark>proof</mark>.</h1>}
-        <form onSubmit={submit}>
-          <div className="box">
-            <input value={text} onChange={(e) => setText(e.target.value)} maxLength={500} placeholder={document ? `Ask about ${document.name}` : "Ask in English or Hindi"} aria-label="Question" />
-            <button className="go" aria-label="Ask" disabled={!!busy}>{busy ? <LoaderCircle className="spin" size={20} /> : <ArrowRight size={20} />}</button>
-          </div>
-          <div className="source">
-            {document
-              ? <span><FileText size={16} />{document.name}<button type="button" aria-label="Go back to Wikipedia" onClick={() => { setDocument(null); clear(); }}><X size={15} /></button></span>
-              : <span><BookOpen size={16} />20,300 Wikipedia passages</span>}
-            <button type="button" disabled={!!busy} onClick={() => picker.current?.click()}><FileUp size={16} />Use my document</button>
-            <input ref={picker} type="file" hidden accept=".pdf,.txt,.md" onChange={(e) => {
-              const file = e.target.files?.[0];
-              e.target.value = "";
-              if (file) run(async () => { setDocument(await upload(file)); setReply(null); setText(""); }, "Reading your document");
-            }} />
-          </div>
-          {(busy || error) && <p role="status" className={error ? "error" : "soft"}>{error || busy}</p>}
-        </form>
-        {!reply && !document && ready.length > 0 && (
-          <ul className="examples">{ready.map((r) => <li key={r.question}><button onClick={() => { setText(r.question); setReply(r); setError(""); }}>{r.question}</button></li>)}</ul>
-        )}
-        {reply && <Answer key={reply.question} reply={reply} />}
+
+      <main className="mx-auto max-w-[1216px] px-4 pt-6 pb-28 md:px-8 md:pt-8 md:pb-16">
+        {busy && <p className="mb-4 flex items-center gap-2 text-soft md:hidden"><LoaderCircle size={16} className="animate-spin" />{busy}</p>}
+        {error && <p role="alert" className="mb-6 flex items-center gap-2 rounded-lg bg-bad/8 px-4 py-3 text-bad"><TriangleAlert size={16} className="shrink-0" />{error}</p>}
+        {project && <Page key={project.id} project={project} apiKey={open.key} ready={ready} busy={!!busy} run={run} refresh={refresh} />}
       </main>
-      {results.versions.length > 0 && <Results />}
+      {naming && <NewProject onClose={() => setNaming(false)} onStart={start} />}
     </div>
   );
 }
 
-function Answer({ reply }: { reply: Reply }) {
-  const [open, setOpen] = useState(0);
-  const { evidence, status, answer, quote } = reply;
-  const shown = evidence[open];
-  const seconds = Object.values(reply.timings_ms).reduce((a, b) => a + b, 0) / 1000;
-  if (!shown) return <article><h2 className="refusal">I can't prove an answer.</h2></article>;
+function NewProject({ onClose, onStart }: { onClose: () => void; onStart: (name: string) => void }) {
+  const [name, setName] = useState("");
+  const submit = (event: FormEvent) => { event.preventDefault(); if (name.trim()) onStart(name.trim()); };
   return (
-    <article>
-      {status === "answered" ? <h2>{answer}</h2> : <h2 className="refusal">I can't prove an answer.</h2>}
-      <figure>
-        <blockquote>{pieces(shown.text, open === 0 && status === "answered" ? quote : null).map(({ text, mark }, i) =>
-          mark ? <mark key={i} className={mark}>{text}</mark> : <span key={i}>{text}</span>)}</blockquote>
-        <figcaption>{status === "answered" ? shown.title : `Closest passage: ${shown.title}`}</figcaption>
-      </figure>
-      <ol className="found" aria-label="Passages considered">
-        {evidence.map((e, i) => (
-          <li key={e.id}>
-            <button aria-pressed={i === open} onClick={() => setOpen(i)}>
-              {i === 0 && status === "answered" ? <Check size={16} /> : <Quote size={16} />}
-              <b>{e.title}</b>
-              <span title="Place in word search"><Search size={13} />{e.ranks.words ?? "–"}</span>
-              <span title="Place in meaning search"><Sparkles size={13} />{e.ranks.meaning ?? "–"}</span>
-              <span title="Place after reranking"><ListOrdered size={13} />{e.ranks.rerank}</span>
-            </button>
-          </li>
-        ))}
-      </ol>
-      <p className="soft">{reply.candidates.length} passages compared in {seconds.toFixed(1)} s{reply.searched_wider && ", after a second, wider search"}</p>
-    </article>
-  );
-}
-
-function Results() {
-  return (
-    <section id="results">
-      <h2>How often is it right?</h2>
-      <div className="scores">
-        {results.versions.map((version, i) => (
-          <div key={version.name} className={i === results.versions.length - 1 ? "ours" : ""}>
-            <h3>{version.name}</h3>
-            {(["en", "hi", "none"] as const).map((group) => (
-              <div key={group} className="bar"><span>{{ en: "English", hi: "Hindi", none: "No answer exists" }[group]}</span><i><u style={{ width: percent(version[group]) }} /></i><b>{percent(version[group])}</b></div>
-            ))}
-          </div>
-        ))}
-      </div>
-      <p>{results.note}</p>
-    </section>
+    <Modal label="New project" onClose={onClose}>
+      <form className="grid gap-4 p-6" onSubmit={submit}>
+        <h2 className="text-xl font-semibold">New project</h2>
+        <input autoFocus className="field h-11" value={name} maxLength={80} onChange={(e) => setName(e.target.value)} placeholder="Leave policy" aria-label="Project name" />
+        <Button look="main" type="submit" disabled={!name.trim()}>Create</Button>
+        <p className="text-[13px] text-soft">This is a free demo server. Projects here are temporary, so don't upload anything private.</p>
+      </form>
+    </Modal>
   );
 }

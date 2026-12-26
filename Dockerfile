@@ -6,5 +6,6 @@ COPY pyproject.toml README.md ./
 COPY praman ./praman
 RUN pip install --no-cache-dir .
 USER praman
+VOLUME /app/data
 EXPOSE 8000
-CMD ["sh", "-c", "[ -d data/index ] || python -m praman index; python -m praman serve --host 0.0.0.0"]
+CMD ["python", "-m", "praman", "serve", "--host", "0.0.0.0"]

@@ -4,7 +4,7 @@ import numpy as np
 
 EMBEDDER = "intfloat/multilingual-e5-small"
 RERANKER = "cross-encoder/mmarco-mMiniLMv2-L12-H384-v1"
-READER = "deepset/xlm-roberta-base-squad2"
+READER = "deepset/xlm-roberta-large-squad2"
 MAX_ANSWER_TOKENS = 30
 
 

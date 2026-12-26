@@ -2,9 +2,9 @@ name: Evals
 on:
   workflow_dispatch:
   push:
+    branches: [main]
     paths:
       - praman/data.py
-      - praman/index.py
       - praman/models.py
       - evals/collect.py
       - .github/workflows/evals.yml
