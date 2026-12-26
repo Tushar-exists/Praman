@@ -8,9 +8,13 @@ export default function Documents({ project, apiKey, busy, run, refresh }: View)
   const picker = useRef<HTMLInputElement>(null);
   const [over, setOver] = useState(false);
   const { documents, read_only } = project;
-  const add = (files: FileList | null) => files?.length && run("Reading your documents", async () => {
-    try { for (const file of files) await api(apiKey).upload(file); } finally { await refresh(); }
-  });
+  const add = (list: FileList | null) => {
+    // Copied first: the browser empties the list as soon as the picker is reset.
+    const files = [...(list ?? [])];
+    if (files.length) run("Reading your documents", async () => {
+      try { for (const file of files) await api(apiKey).upload(file); } finally { await refresh(); }
+    });
+  };
   return (
     <>
       {!read_only && (

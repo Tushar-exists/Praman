@@ -6,6 +6,7 @@ import re
 from .data import Passage, passage_id
 
 WORDS = 110  # close to the length of the passages the default thresholds were tuned on
+_MARKUP = re.compile(r"^\s{0,3}(?:#{1,6}|[-*>])\s+|\*\*", re.MULTILINE)
 _SENTENCE = re.compile(r"(?<=[.!?।])\s+")
 
 
@@ -31,7 +32,7 @@ def read_document(raw: bytes) -> str:
         raise Unreadable("Use a PDF, or a plain text or Markdown file.") from error
     if not text.strip():
         raise Unreadable("There is no text in this file.")
-    return text
+    return _MARKUP.sub("", text)
 
 
 def split(text: str, title: str) -> list[Passage]:

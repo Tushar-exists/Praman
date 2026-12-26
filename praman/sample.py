@@ -6,7 +6,7 @@ from pathlib import Path
 
 from . import score
 from .engine import Engine
-from .library import split
+from .library import read_document, split
 from .pipeline import Praman
 from .store import Store
 from .writer import TestQuestion
@@ -69,7 +69,7 @@ def add_sample(store: Store, praman: Praman, report: dict | None = None) -> str:
         store.delete(old["id"])
     project, _ = store.create("Kavach docs", KEY, read_only=True)
     for file in sorted(FILES.glob("*.md")):
-        passages = split(file.read_text(encoding="utf-8"), file.stem)
+        passages = split(read_document(file.read_bytes()), file.stem)
         store.add_document(project, file.stem, passages, praman.embedder)
     store.add_tests(project, questions(), own=True)
     report = report or score.run(praman, store.index(project), questions())

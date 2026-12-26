@@ -4,7 +4,6 @@ import urllib.request
 from pathlib import Path
 
 import spaces  # must come before anything that loads torch
-from fastapi import HTTPException
 from gradio import Server
 
 from praman.engine import Engine
@@ -16,13 +15,14 @@ from praman.store import Store
 from praman.writer import Writer
 
 SAMPLE = "https://tushar-exists.github.io/Praman/sample.json"
-BUSY = "No free GPU right now, or today's free share is used up. Quoted answers still work."
+SMALL_WRITER = "Qwen/Qwen3-1.7B"  # quick enough without a GPU
 
 logging.basicConfig(level=logging.INFO)
 fast, steady = (
     Praman(None, Embedder(device=d), Reranker(device=d), Reader(device=d)) for d in ("cuda", "cpu")
 )
-on_gpu, on_cpu = Engine(fast, Writer()), Engine(steady)
+on_gpu = Engine(fast, Writer())
+on_cpu = Engine(steady, Writer(SMALL_WRITER, device="cpu"), max_written=14)
 
 
 @spaces.GPU(duration=20)
@@ -41,30 +41,26 @@ def gpu_score(index, tests):
 
 
 class Borrowed(Engine):
-    """Uses the shared GPU when there is one, and the CPU for whatever a CPU can do in time."""
+    """Uses the shared GPU when it can. Visitors get very little of it, so the CPU can do it all."""
 
     def ask(self, question, index, settings, written):
         if not written:  # small enough that waiting for a GPU would take longer
             return on_cpu.ask(question, index, settings, written)
-        return self._need(gpu_ask, question, index, settings, written)
+        return self._either(gpu_ask, on_cpu.ask, question, index, settings, written)
 
     def questions(self, index):
-        return self._need(gpu_questions, index)
+        return self._either(gpu_questions, on_cpu.questions, index)
 
     def score(self, index, tests):
-        try:
-            return gpu_score(index, tests)
-        except Exception as error:
-            logging.warning("scoring on the CPU: %s", error)
-            return on_cpu.score(index, tests)
+        return self._either(gpu_score, on_cpu.score, index, tests)
 
     @staticmethod
-    def _need(work, *args):
+    def _either(gpu, cpu, *args):
         try:
-            return work(*args)
+            return gpu(*args)
         except Exception as error:
-            logging.warning("no GPU: %s", error)
-            raise HTTPException(503, BUSY) from error
+            logging.warning("using the CPU: %s", error)
+            return cpu(*args)
 
 
 def ready_report():
@@ -79,5 +75,5 @@ def ready_report():
 
 store = Store(Path("data/projects"))
 add_sample(store, steady, ready_report())
-app = add_routes(Server(), Borrowed(steady, on_gpu.writer), store)
+app = add_routes(Server(), Borrowed(steady, on_cpu.writer), store)
 app.launch(server_name="0.0.0.0", server_port=7860)
