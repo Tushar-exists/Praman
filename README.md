@@ -4,7 +4,7 @@
 
 **[Open the live dashboard](https://tushar-exists.github.io/Praman/)**. It opens with a tested example.
 
-<p align="center"><a href="https://tushar-exists.github.io/Praman/"><img src="assets/dashboard.png" alt="The Praman dashboard: one answer, the words in the document that prove it, and a square for every test question" width="100%"></a></p>
+<p align="center"><a href="https://tushar-exists.github.io/Praman/"><picture><source media="(prefers-color-scheme: dark)" srcset="assets/story-dark.svg"><img src="assets/story-light.svg" alt="Praman: a question, the words in the document that prove the answer, and a 19-question test. 14 handled correctly, 5 not answered, none wrong." width="100%"></picture></a></p>
 
 ```python
 import requests
@@ -33,6 +33,8 @@ reply["sources"]  # the passages behind it
 The score comes from questions that were not used to choose anything.
 
 ## How right is it?
+
+<p align="center"><a href="https://tushar-exists.github.io/Praman/"><img src="assets/dashboard.png" alt="The Praman dashboard: one answer, the words in the document that prove it, and a square for every test question" width="100%"></a></p>
 
 On 1,200 public questions that were never used for tuning. A third are English, a third Hindi, and a third have no answer in the documents.
 
